@@ -15,6 +15,8 @@ import { CareerTrack, LevelAvatar } from '@/components/Career';
 import { CardEditor } from '@/components/CardEditor';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
+import { CollectionButton } from '@/components/Collection';
+import { collectionFor } from '@/lib/collection';
 import { PlayerCard } from '@/components/PlayerCard';
 import { lookFor } from '@/lib/cosmetics';
 import { Pressable } from 'react-native';
@@ -70,6 +72,7 @@ export default function Me() {
       <Card style={{ gap: space(2) }}>
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/player/${userId}`)} />
+        <CollectionButton groups={() => collectionFor(info.level, badges, occasions)} />
       </Card>
 
       <RecapButton />
