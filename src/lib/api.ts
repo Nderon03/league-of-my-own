@@ -24,6 +24,8 @@ const FRIENDLY: Record<string, string> = {
   question_not_found: 'Today’s TOP BINS is still being set up. Pull down to refresh.',
   admins_only: 'Only the gaffer can do that.',
   not_friends: 'You can only battle your friends.',
+  not_connected: 'You can only react to friends and people in your groups.',
+  not_locked_yet: 'You can react once it’s locked.',
   already_battling: 'You’ve already got a battle on this week.',
   friend_busy: 'They’ve already got a battle on this week. Pick someone else.',
 };

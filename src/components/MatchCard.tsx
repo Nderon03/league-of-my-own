@@ -5,7 +5,7 @@
  * real score lands and your points pop in (+5 exact in pink, +3 result in green).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -14,6 +14,8 @@ import type { Match, Prediction, Team } from '@/lib/types';
 import { livePoints, pointsFor, stateOf } from '@/lib/matchday';
 import { matchPoints } from '@/lib/progress';
 import type { MatePick } from '@/lib/data';
+import { PicksWithReactions } from './Reactions';
+import { useAuth } from '@/providers/AuthProvider';
 import type { Draft, Side } from '@/lib/drafts';
 
 const native = Platform.OS !== 'web';
@@ -131,7 +133,7 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
           </View>
           <TeamSide team={away} colour={ac} align="left" />
         </View>
-        {mates?.length && state !== 'open' ? <MatesRow mates={mates} match={match} live={live} /> : null}
+        {mates?.length && state !== 'open' ? <MatesRow mates={mates} match={match} live={live} home={home?.short_name ?? 'Home'} away={away?.short_name ?? 'Away'} mine={prediction} /> : null}
       </Wrap>
 
       {open && editing ? (
@@ -305,14 +307,16 @@ function LiveTag() {
 }
 
 /** "Priya 2–1 · Tom 1–1 · +2": your mates' calls, coloured by what they're getting. */
-function MatesRow({ mates, match, live }: { mates: MatePick[]; match: Match; live: boolean }) {
+function MatesRow({ mates, match, live, home, away, mine }: { mates: MatePick[]; match: Match; live: boolean; home: string; away: string; mine?: Prediction }) {
+  const [open, setOpen] = useState(false);
+  const { userId } = useAuth();
   const h = live ? match.live_home : match.home_goals;
   const a = live ? match.live_away : match.away_goals;
   const ptsOf = (p: MatePick) => (h == null || a == null ? null : matchPoints(p.home, p.away, h, a));
   const sorted = [...mates].sort((x, y) => (ptsOf(y) ?? 0) - (ptsOf(x) ?? 0) || x.name.localeCompare(y.name));
   const shown = sorted.slice(0, 3);
   return (
-    <View style={st.mates} accessibilityLabel={`Your mates: ${sorted.map((p) => `${p.name} ${p.home}–${p.away}`).join(', ')}`}>
+    <Pressable onPress={() => setOpen(true)} style={st.mates} accessibilityRole="button" accessibilityLabel={`Your mates: ${sorted.map((p) => `${p.name} ${p.home}–${p.away}`).join(', ')}. Open to react`}>
       {shown.map((p) => {
         const pts = ptsOf(p);
         const col = pts === 5 ? c.push : pts === 3 ? c.primary : null;
@@ -326,9 +330,29 @@ function MatesRow({ mates, match, live }: { mates: MatePick[]; match: Match; liv
         );
       })}
       {sorted.length > 3 ? <Text style={st.mateText}>+{sorted.length - 3}</Text> : null}
-    </View>
+      <Ionicons name="happy-outline" size={14} color="rgba(255,255,255,0.6)" />
+      {open ? (
+        <Modal transparent animationType="slide" visible onRequestClose={() => setOpen(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+          <View style={{ maxHeight: '75%', backgroundColor: c.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 26, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <Text style={{ flex: 1, fontFamily: font.displayHeavy, fontSize: 18, color: c.text }} numberOfLines={1}>{home} v {away}: the calls</Text>
+              <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Ionicons name="close" size={22} color={c.text} /></Pressable>
+            </View>
+            <ScrollView>
+              <PicksWithReactions rows={[
+                ...(mine && userId ? [{ owner: userId, name: 'You', pick: `${mine.home}–${mine.away}`, target: `m:${match.id}`, tone: toneOf(ptsOf({ user_id: userId, name: '', home: mine.home, away: mine.away })) }] : []),
+                ...sorted.map((p) => ({ owner: p.user_id, name: p.name, pick: `${p.home}–${p.away}`, target: `m:${match.id}`, tone: toneOf(ptsOf(p)) })),
+              ]} />
+            </ScrollView>
+          </View>
+        </Modal>
+      ) : null}
+    </Pressable>
   );
 }
+
+const toneOf = (pts: number | null) => (pts === 5 ? c.push : pts === 3 ? c.primary : undefined);
 
 /** +5 / +3 / 0, popping in the first time it's seen. */
 export function PointsBadge({ points, live }: { points: number; live?: boolean }) {
