@@ -5,6 +5,7 @@
  * TOP BINS clocks kept here (not by the screen). Only what the app actually asks for is here.
  */
 import { ME, db, newId, tbToday } from './store';
+import { weekOf } from '../lib/battles';
 
 type Row = Record<string, unknown>;
 interface Builder { url: URL; method: string; headers: Headers; body?: unknown; isMaybeSingle?: boolean }
@@ -52,7 +53,7 @@ function filterRows(table: string, params: URLSearchParams): Row[] {
     rows = rows.filter((r) => match(r, col, raw));
   }
   // what RLS would hide
-  if (table === 'friendships') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
+  if (table === 'friendships' || table === 'battles') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
   if (table === 'predictions') rows = rows.filter((r) => r.user_id === ME || started(r.match_id));
   if (table === 'season_picks') rows = rows.filter((r) => r.user_id === ME || lockAt(r.competition_id) <= now());
   if (table === 'groups') rows = rows.filter((g) => db.memberships.some((m) => m.group_id === g.id && m.user_id === ME && !m.left_at));
@@ -283,6 +284,15 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       db.season_results = db.season_results.filter((r) => !(r.competition_id === a.p_competition && r.category === a.p_category));
       if ((a.p_answers as number[])?.length) db.season_results.push({ competition_id: a.p_competition, category: a.p_category, answers: a.p_answers, settled_at: new Date().toISOString() });
       return null;
+    }
+    case 'start_battle': {
+      const friend = a.p_friend as string;
+      const [ua, ub] = [ME, friend].sort();
+      if (!db.friendships.some((x) => x.user_a === ua && x.user_b === ub && x.status === 'accepted')) throw new Error('not_friends');
+      const week = weekOf(new Date().toISOString());
+      if (db.battles.some((b) => b.week === week && (b.user_a === ME || b.user_b === ME))) throw new Error('already_battling');
+      db.battles.push({ week, user_a: ua, user_b: ub, started_by: ME, created_at: new Date().toISOString() });
+      return week;
     }
     case 'friend_request':
     case 'friend_respond':

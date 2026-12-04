@@ -8,6 +8,7 @@
  * in the gaffer's office, which only plays out the next Premier League round in this browser tab.
  */
 import FIXTURES from './fixtures.json';
+import { weekOf } from '../lib/battles';
 import { BANK } from '../../scripts/top-bins/bank';
 
 type Row = Record<string, unknown>;
@@ -23,7 +24,7 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
 export const db: Record<string, Row[]> = {
   profiles: [], competitions: [...FIXTURES.competitions] as Row[], teams: FIXTURES.teams as Row[], team_competitions: FIXTURES.team_competitions as Row[],
   players: FIXTURES.players as Row[], matches: FIXTURES.matches.map((m) => ({ ...m })) as Row[],
-  predictions: [], pick_categories: [], season_picks: [], season_results: [], groups: [], memberships: [], friendships: [], autopilot_runs: [],
+  predictions: [], pick_categories: [], season_picks: [], season_results: [], groups: [], memberships: [], friendships: [], battles: [], autopilot_runs: [],
   tb_questions: [], tb_days: [], tb_plays: [],
 };
 
@@ -65,6 +66,11 @@ db.groups.push(group);
 PEOPLE.forEach((u, i) => db.memberships.push({ group_id: group.id, user_id: u, role: i === 1 ? 'owner' : 'member', joined_at: '2026-08-05T19:00:00Z', left_at: null }));
 const pair = (a: string, b: string) => [a, b].sort();
 for (const f of PEOPLE.slice(1, 4)) { const [user_a, user_b] = pair(ME, f); db.friendships.push({ user_a, user_b, requested_by: f, status: 'accepted', created_at: '2026-08-06T10:00:00Z' }); }
+// weekly battles in the last few weeks (none yet this week: pick one)
+[3, 2, 1].forEach((back, i) => {
+  const [user_a, user_b] = pair(ME, PEOPLE[1 + (i % 2)]);
+  db.battles.push({ week: weekOf(new Date(Date.now() - back * 7 * 86_400_000).toISOString()), user_a, user_b, started_by: i % 2 ? ME : PEOPLE[1 + (i % 2)], created_at: new Date().toISOString() });
+});
 { const [user_a, user_b] = pair(ME, STRANGERS[0]); db.friendships.push({ user_a, user_b, requested_by: STRANGERS[0], status: 'pending', created_at: '2026-12-01T10:00:00Z' }); }
 
 // ── predictions: made-up guesses on every played and upcoming match ─────────────────────────────

@@ -23,6 +23,9 @@ const FRIENDLY: Record<string, string> = {
   already_answered: 'You’ve already taken that shot.',
   question_not_found: 'Today’s TOP BINS is still being set up. Pull down to refresh.',
   admins_only: 'Only the gaffer can do that.',
+  not_friends: 'You can only battle your friends.',
+  already_battling: 'You’ve already got a battle on this week.',
+  friend_busy: 'They’ve already got a battle on this week. Pick someone else.',
 };
 
 export class AppError extends Error {

@@ -18,6 +18,7 @@ import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { UnlockMoment } from '@/components/UnlockMoment';
 import { WeekWin } from '@/components/WeekWin';
+import { Battles } from '@/components/Battles';
 import { Wordmark } from '@/components/Logo';
 import { LoadError } from '@/components/ui';
 import { useScoreDrafts } from '@/lib/drafts';
@@ -162,6 +163,7 @@ export default function MatchdayScreen() {
             <Animated.View {...swipe.panHandlers} style={[{ gap: space(3), transform: [{ translateX: slide }] }, noSelect]}>
               <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} comp={comp} />
               <SeasonNudge comp={comp} now={now} />
+              <Battles />
               {byDay(round.matches).map((day) => {
                 const fold = foldable(day.matches, round.matches) && !unfolded[day.day];
                 if (fold) {
