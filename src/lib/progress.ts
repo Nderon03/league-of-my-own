@@ -107,3 +107,19 @@ export function headToHead(me: Scored[], them: Scored[]): HeadToHead {
   }
   return out;
 }
+
+/** The numbers on the back of a card. */
+export function backStats(rows: Scored[]): { label: string; value: string }[] {
+  const pts = rows.map((r) => matchPoints(r.ph, r.pa, r.h, r.a));
+  const byDay = new Map<string, number>();
+  rows.forEach((r, i) => byDay.set(matchdayKey(r), (byDay.get(matchdayKey(r)) ?? 0) + pts[i]));
+  const wins = rows.filter((r, i) => pts[i] > 0 && r.ph !== r.pa).length;
+  return [
+    { label: 'Points', value: String(pts.reduce((n, p) => n + p, 0)) },
+    { label: 'Exact scores', value: String(pts.filter((p) => p === 5).length) },
+    { label: 'Hit rate', value: pts.length ? `${Math.round((pts.filter((p) => p > 0).length / pts.length) * 100)}%` : '–' },
+    { label: 'Best matchday', value: byDay.size ? `${Math.max(...byDay.values())} pts` : '–' },
+    { label: 'Matchdays', value: String(byDay.size) },
+    { label: 'Called winners', value: String(wins) },
+  ];
+}

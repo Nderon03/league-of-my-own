@@ -12,7 +12,7 @@ import { lookFor } from '@/lib/cosmetics';
 import { badgesFor } from '@/lib/badges';
 import { occasionsFor } from '@/lib/occasions';
 import { headToHead, matchPoints, matchdayKey } from '@/lib/progress';
-import { PlayerCard } from '@/components/PlayerCard';
+import { FlipCard } from '@/components/FlipCard';
 import { CareerTrack } from '@/components/Career';
 import { Button, Card, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
@@ -57,8 +57,9 @@ export default function PlayerProfile() {
       <Stack.Screen options={{ title: me ? 'Your profile' : d.display_name }} />
       <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         {width ? (
-          <PlayerCard width={width} name={d.display_name} username={d.username} look={look} info={info} streak={career.streak.current} badges={shown} favTeamName={look.favTeam ? teams.data?.get(look.favTeam)?.short_name : null} />
+          <FlipCard width={width} name={d.display_name} username={d.username} look={look} info={info} streak={career.streak.current} badges={shown} favTeamName={look.favTeam ? teams.data?.get(look.favTeam)?.short_name : null} rows={theirs} />
         ) : null}
+        <P faint style={{ fontSize: 12, marginTop: space(1.5) }}>Tap the card to turn it over</P>
       </View>
       {me ? <Button small variant="secondary" icon="color-palette-outline" title="Customise your card" onPress={() => router.push('/me')} /> : (() => {
         const f = fs.data;

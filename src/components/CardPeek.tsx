@@ -9,7 +9,7 @@ import { useCareer, usePlayerProfile, useTeams } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { badgesFor } from '@/lib/badges';
 import { occasionsFor } from '@/lib/occasions';
-import { PlayerCard } from './PlayerCard';
+import { FlipCard } from './FlipCard';
 import { Button } from './ui';
 import { c, font, space } from '@/theme/tokens';
 
@@ -47,11 +47,11 @@ function Peek({ id, onClose }: { id: string; onClose: () => void }) {
       <Pressable onPress={onClose} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(8,2,12,0.82)', alignItems: 'center', justifyContent: 'center', padding: space(4) }}>
         {ready && look ? (
           <Animated.View style={{ alignItems: 'center', gap: space(3), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }] }}>
-            {/* taps on the card itself shouldn't close it (you can tilt it) */}
+            {/* taps on the card flip it, and don't close the peek */}
             <Pressable onPress={() => {}} accessible={false}>
-              <PlayerCard width={cardW} name={d.display_name} username={d.username} look={look} info={career.info} streak={career.streak.current} badges={badges} favTeamName={look.favTeam ? teams.data?.get(look.favTeam)?.short_name : null} />
+              <FlipCard width={cardW} name={d.display_name} username={d.username} look={look} info={career.info} streak={career.streak.current} badges={badges} favTeamName={look.favTeam ? teams.data?.get(look.favTeam)?.short_name : null} rows={career.rows} />
             </Pressable>
-            <Text style={{ fontFamily: font.bodySemi, fontSize: 13, letterSpacing: 1.5, color: c.gold }}>LEVEL {career.info.level} · {career.info.title.toUpperCase()}</Text>
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1.5, color: c.muted }}>TAP THE CARD TO TURN IT OVER</Text>
             <View style={{ flexDirection: 'row', gap: space(2) }}>
               <Button title="View profile" icon="person-outline" onPress={view} />
               <Button title="Close" variant="secondary" onPress={onClose} />
