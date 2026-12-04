@@ -5,7 +5,7 @@
  * SVG only, so it looks the same everywhere and stays sharp at any size.
  */
 import React, { useId } from 'react';
-import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { materialFor, trophyFor, type Look } from '@/lib/cosmetics';
 import { Morph } from './Morph';
 
@@ -165,27 +165,60 @@ export function Crest({ name, look, size = 120 }: { name: string; look: ArtLook;
   );
 }
 
+/** each trophy's own metal: light, mid, dark */
+const TROPHY_METAL: Record<number, [string, string, string]> = {
+  1: ['#FFD9B0', '#C9803F', '#5A2E0E'], // bronze
+  3: ['#FFFFFF', '#C6CFDC', '#4F5866'], // silver
+  5: ['#F4FEFF', '#A9D3E8', '#3E5F70'], // platinum blue
+  7: ['#FFF3C2', '#E8B53A', '#6B4505'], // gold
+  9: ['#FFE6DC', '#E39A84', '#76362A'], // rose gold
+  10: ['#FFFFFF', '#CFE6FF', '#6F8BB8'], // crystal
+};
+
 /**
- * The trophy changes with your level: a new piece of silverware every couple of levels, in that
- * level's metal, always on a plinth in your kit and design with your number on the plate.
- *  1 The Tankard   3 The Shield   5 Big Ears   7 The Jug   9 The Crown Cup   10 The Star
+ * A trophy, different for every couple of levels (or `kind` to show a particular one): its own
+ * shape and metal, your kit's design on a band round the cup, ribbons in your colours, your
+ * initials engraved on a dark wood plinth.
  */
-export function Trophy({ name, look, size = 120 }: { name: string; look: ArtLook; size?: number }) {
+export function Trophy({ name, look, size = 120, kind: forced }: { name: string; look: ArtLook; size?: number; kind?: number }) {
   const id = useSvgId();
   const [a, b] = look.kit.colors;
   const acc = look.kit.accent;
-  const mat = materialFor(look.level);
-  const kind = trophyFor(look.level).from;
+  const kind = forced ?? trophyFor(look.level).from;
+  const m = TROPHY_METAL[kind];
   const cup = `url(#cup${id})`;
   const gemCols = ['#FF2882', '#04F5FF', '#00FF85', '#F5C451', '#A78BFA', '#FFFFFF'];
+  // the cup's body (for the design band) and where the band sits, per trophy
+  const body: Record<number, string> = {
+    1: 'M30 18 L70 18 C70 38 62 48 50 50 C38 48 30 38 30 18 Z',
+    3: 'M50 8 A28 28 0 1 1 49.9 8 Z',
+    5: 'M28 10 L72 10 C72 36 62 48 50 50 C38 48 28 36 28 10 Z',
+    7: 'M36 20 L64 20 C70 34 70 50 60 60 L40 60 C30 50 30 34 36 20 Z',
+    9: 'M26 22 L74 22 C74 46 64 56 50 58 C36 56 26 46 26 22 Z',
+    10: '',
+  };
+  const band: Record<number, [number, number]> = { 1: [26, 10], 3: [30, 12], 5: [20, 11], 7: [36, 11], 9: [36, 9], 10: [0, 0] };
+  const ribbon = (x: number, y: number, flip: number) => (
+    <G>
+      <Path d={`M${x} ${y} C${x + flip * 4} ${y + 10} ${x - flip * 2} ${y + 18} ${x + flip * 3} ${y + 28} L${x + flip * 8} ${y + 26} C${x + flip * 4} ${y + 16} ${x + flip * 9} ${y + 8} ${x + flip * 5} ${y} Z`} fill={a} stroke="#000" strokeOpacity={0.35} strokeWidth={0.6} />
+      <Path d={`M${x + flip * 1.5} ${y + 2} C${x + flip * 5} ${y + 11} ${x} ${y + 18} ${x + flip * 4.5} ${y + 26}`} stroke={b} strokeWidth={1.4} fill="none" />
+      <Ellipse cx={x + flip * 2.5} cy={y} rx={3} ry={2.2} fill={acc} />
+    </G>
+  );
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
         <LinearGradient id={`cup${id}`} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={mat.metal[2]} />
-          <Stop offset="0.3" stopColor={mat.metal[0]} />
-          <Stop offset="0.6" stopColor={mat.metal[1]} />
-          <Stop offset="1" stopColor={mat.metal[2]} />
+          <Stop offset="0" stopColor={m[2]} />
+          <Stop offset="0.28" stopColor={m[0]} />
+          <Stop offset="0.55" stopColor={m[1]} />
+          <Stop offset="1" stopColor={m[2]} />
+        </LinearGradient>
+        <LinearGradient id={`rnd${id}`} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.45} />
+          <Stop offset="0.3" stopColor="#FFF" stopOpacity={0.25} />
+          <Stop offset="0.6" stopColor="#000" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.5} />
         </LinearGradient>
         <LinearGradient id={`ice${id}`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#FFFFFF" />
@@ -193,163 +226,263 @@ export function Trophy({ name, look, size = 120 }: { name: string; look: ArtLook
           <Stop offset="0.6" stopColor="#E9D5FF" />
           <Stop offset="1" stopColor="#7F95B5" />
         </LinearGradient>
-        <ClipPath id={`pl${id}`}><Rect x={24} y={74} width={52} height={20} rx={2} /></ClipPath>
+        <LinearGradient id={`wood${id}`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#5A3420" />
+          <Stop offset="1" stopColor="#24120A" />
+        </LinearGradient>
+        {body[kind] ? <ClipPath id={`bd${id}`}><Path d={body[kind]} /></ClipPath> : null}
       </Defs>
       <Ellipse cx={50} cy={96} rx={30} ry={3} fill="#000" opacity={0.35} />
 
       {kind === 1 ? (
-        /* The Tankard: a straight pot with one big handle */
+        /* The Sunday Cup: a small bronze loving cup, ribbons on both handles */
         <G>
-          <Path d="M64 26 C82 26 82 56 64 56" stroke={cup} strokeWidth={6} fill="none" />
-          <Path d="M32 16 L66 16 L64 66 C64 70 34 70 34 66 Z" fill={cup} />
-          <Ellipse cx={49} cy={16} rx={17} ry={3} fill={mat.metal[2]} />
-          {[30, 44, 58].map((y) => <Path key={y} d={`M33.5 ${y} L65 ${y}`} stroke={mat.metal[2]} strokeWidth={1.2} opacity={0.6} />)}
-          <Rect x={34} y={68} width={30} height={6} fill={cup} />
-          <Path d="M38 20 L38 62" stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={2.5} strokeLinecap="round" />
+          <Path d="M31 22 C18 20 16 40 36 44" stroke={cup} strokeWidth={4.5} fill="none" />
+          <Path d="M69 22 C82 20 84 40 64 44" stroke={cup} strokeWidth={4.5} fill="none" />
+          <Path d={body[1]} fill={cup} />
+          <Ellipse cx={50} cy={18} rx={20} ry={3} fill={m[2]} />
+          <Path d="M46 50 L54 50 L55 62 L45 62 Z" fill={cup} />
+          <Path d="M36 62 L64 62 L67 72 L33 72 Z" fill={cup} />
         </G>
       ) : kind === 3 ? (
-        /* The Shield: an engraved round salver on a stand */
+        /* The County Shield: an engraved silver plate, rings and a star */
         <G>
-          <Ellipse cx={50} cy={36} rx={30} ry={30} fill={cup} />
-          {[24, 18, 11].map((r) => <Ellipse key={r} cx={50} cy={36} rx={r} ry={r} fill="none" stroke={mat.metal[2]} strokeWidth={1.2} opacity={0.7} />)}
-          <Polygon points={star(50, 36, 8)} fill={mat.metal[0]} stroke={mat.metal[2]} strokeWidth={0.8} />
-          {Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * Math.PI * 2; return <Ellipse key={i} cx={50 + Math.cos(t) * 27} cy={36 + Math.sin(t) * 27} rx={1.3} ry={1.3} fill={mat.metal[0]} />; })}
-          <Path d="M44 66 L56 66 L60 74 L40 74 Z" fill={cup} />
-          <Path d="M30 22 C34 14 42 9 50 8" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <Ellipse cx={50} cy={36} rx={30} ry={30} fill={m[2]} />
+          <Ellipse cx={50} cy={36} rx={28} ry={28} fill={cup} />
+          {Array.from({ length: 16 }, (_, i) => { const t = (i / 16) * Math.PI * 2; return <Ellipse key={i} cx={50 + Math.cos(t) * 25.5} cy={36 + Math.sin(t) * 25.5} rx={1.2} ry={1.2} fill={m[0]} stroke={m[2]} strokeWidth={0.4} />; })}
+          <Path d="M44 64 L56 64 L60 72 L40 72 Z" fill={cup} />
         </G>
       ) : kind === 5 ? (
         /* Big Ears: a wide cup with huge loop handles down to the base */
         <G>
           <Path d="M30 14 C4 8 2 56 40 60" stroke={cup} strokeWidth={5.5} fill="none" />
           <Path d="M70 14 C96 8 98 56 60 60" stroke={cup} strokeWidth={5.5} fill="none" />
-          <Path d="M28 10 L72 10 C72 36 62 48 50 50 C38 48 28 36 28 10 Z" fill={cup} />
-          <Ellipse cx={50} cy={10} rx={22} ry={3.2} fill={mat.metal[2]} />
+          <Path d={body[5]} fill={cup} />
+          <Ellipse cx={50} cy={10} rx={22} ry={3.2} fill={m[2]} />
           <Path d="M47 50 L53 50 L54 62 L46 62 Z" fill={cup} />
-          <Path d="M34 62 L66 62 L70 74 L30 74 Z" fill={cup} />
-          <Path d="M34 14 C34 28 38 38 44 44" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <Path d="M34 62 L66 62 L70 72 L30 72 Z" fill={cup} />
         </G>
       ) : kind === 7 ? (
-        /* The Jug: a tall lidded urn, a ball on the lid */
+        /* The Jug: a tall gold lidded urn, a ball on the lid */
         <G>
           <Path d="M33 30 C18 30 18 52 36 56" stroke={cup} strokeWidth={4.5} fill="none" />
           <Path d="M67 30 C82 30 82 52 64 56" stroke={cup} strokeWidth={4.5} fill="none" />
-          <Path d="M36 20 L64 20 C70 34 70 50 60 60 L40 60 C30 50 30 34 36 20 Z" fill={cup} />
+          <Path d={body[7]} fill={cup} />
           <Path d="M34 18 L66 18 L62 12 L38 12 Z" fill={cup} />
-          <Ellipse cx={50} cy={9} rx={6} ry={6} fill={mat.metal[0]} stroke={mat.metal[2]} strokeWidth={0.8} />
-          <Path d="M47 6 L53 6 L55 10 L50 13 L45 10 Z" fill={mat.metal[2]} opacity={0.7} />
-          <Path d="M33 38 L67 38" stroke={mat.metal[2]} strokeWidth={1.2} opacity={0.7} />
-          <Path d="M42 60 L58 60 L60 66 L40 66 Z" fill={cup} />
-          <Path d="M32 66 L68 66 L70 74 L30 74 Z" fill={cup} />
-          <Path d="M39 24 C37 36 38 46 42 54" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <Ellipse cx={50} cy={8} rx={5.5} ry={5.5} fill={m[0]} stroke={m[2]} strokeWidth={0.8} />
+          <Path d="M42 60 L58 60 L60 65 L40 65 Z" fill={cup} />
+          <Path d="M32 65 L68 65 L70 72 L30 72 Z" fill={cup} />
         </G>
       ) : kind === 9 ? (
-        /* The Crown Cup: a crowned cup set with jewels */
+        /* The Crown Cup: rose gold, crowned and set with jewels */
         <G>
           <Path d="M28 28 C12 28 12 50 34 54" stroke={cup} strokeWidth={5} fill="none" />
           <Path d="M72 28 C88 28 88 50 66 54" stroke={cup} strokeWidth={5} fill="none" />
-          <Path d="M26 22 L74 22 C74 46 64 56 50 58 C36 56 26 46 26 22 Z" fill={cup} />
-          <Path d="M28 22 L28 8 L37 15 L44 4 L50 13 L56 4 L63 15 L72 8 L72 22 Z" fill={cup} stroke={mat.metal[2]} strokeWidth={0.8} />
-          {[[44, 4], [56, 4], [28, 8], [72, 8]].map(([x, y], i) => <Ellipse key={i} cx={x} cy={y} rx={2} ry={2} fill={gemCols[i]} stroke="#FFF" strokeWidth={0.5} />)}
-          {Array.from({ length: 5 }, (_, i) => <Ellipse key={`g${i}`} cx={34 + i * 8} cy={34} rx={2.2} ry={2.8} fill={gemCols[i]} stroke="#FFF" strokeWidth={0.6} />)}
-          <Rect x={46} y={58} width={8} height={8} fill={cup} />
-          <Path d="M34 66 L66 66 L69 74 L31 74 Z" fill={cup} />
-          <Path d="M33 26 C33 38 37 46 43 52" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <Path d={body[9]} fill={cup} />
+          <Path d="M28 22 L28 8 L37 15 L44 4 L50 13 L56 4 L63 15 L72 8 L72 22 Z" fill={cup} stroke={m[2]} strokeWidth={0.8} />
+          {[[44, 4], [56, 4], [28, 8], [72, 8], [50, 13]].map(([x, y], i) => <Ellipse key={i} cx={x} cy={y} rx={2} ry={2} fill={gemCols[i]} stroke="#FFF" strokeWidth={0.5} />)}
+          <Rect x={46} y={58} width={8} height={7} fill={cup} />
+          <Path d="M34 65 L66 65 L69 72 L31 72 Z" fill={cup} />
         </G>
       ) : (
-        /* The Star: a cut-crystal star on a column */
+        /* The Star: a cut-crystal star on a gold column */
         <G>
           <Polygon points={star(50, 28, 26)} fill={`url(#ice${id})`} stroke="#FFFFFF" strokeWidth={1} />
           {Array.from({ length: 5 }, (_, i) => { const t = (Math.PI / 5) * i * 2 - Math.PI / 2; return <Path key={i} d={`M50 28 L${50 + Math.cos(t) * 26} ${28 + Math.sin(t) * 26}`} stroke="#FFFFFF" strokeWidth={0.8} opacity={0.8} />; })}
-          <Polygon points={star(50, 28, 9)} fill="#FFFFFF" opacity={0.55} />
-          <Path d="M45 46 L55 46 L57 66 L43 66 Z" fill={cup} />
-          <Path d="M34 66 L66 66 L70 74 L30 74 Z" fill={cup} />
-          <Path d={glint(30, 12, 5)} fill="#FFFFFF" />
+          <Polygon points={star(50, 28, 9)} fill={a} opacity={0.75} />
+          <Polygon points={star(50, 28, 5)} fill="#FFFFFF" opacity={0.8} />
+          <Path d="M45 46 L55 46 L57 65 L43 65 Z" fill={TROPHY_METAL[7][1]} />
+          <Path d="M32 65 L68 65 L70 72 L30 72 Z" fill={TROPHY_METAL[7][1]} stroke={TROPHY_METAL[7][2]} strokeWidth={0.8} />
+          <Path d={glint(28, 12, 5)} fill="#FFFFFF" />
+          <Path d={glint(74, 40, 3.5)} fill="#FFFFFF" />
         </G>
       )}
 
-      {/* the plinth, in your kit */}
-      <G clipPath={`url(#pl${id})`}>
-        <Rect x={0} y={74} width={100} height={20} fill={a} />
-        <DesignLayer design={look.design.key} w={100} h={100} b={b} acc={acc} />
-      </G>
-      <Rect x={30} y={79} width={40} height={10} rx={1} fill="#0B0410" opacity={0.8} />
-      <SvgText x={50} y={87} fontSize={7.5} fontWeight="900" fill={mat.metal[0]} textAnchor="middle" letterSpacing={1}>{look.number ? `#${look.number}` : initials(name)}</SvgText>
-      {mat.sparkle ? <><Path d={glint(78, 18, 5)} fill="#FFFFFF" /><Path d={glint(22, 46, 3.5)} fill="#FFFFFF" /></> : null}
+      {/* your kit's design on a band round the cup, shaded so it wraps */}
+      {body[kind] ? (
+        <G clipPath={`url(#bd${id})`}>
+          <Rect x={0} y={band[kind][0]} width={100} height={band[kind][1]} fill={a} />
+          <G transform={`translate(0 ${band[kind][0]})`}>
+            <DesignLayer design={look.design.key} w={100} h={band[kind][1]} b={b} acc={acc} />
+          </G>
+          <Rect x={0} y={band[kind][0]} width={100} height={0.9} fill={m[0]} />
+          <Rect x={0} y={band[kind][0] + band[kind][1] - 0.9} width={100} height={0.9} fill={m[2]} />
+          <Path d={body[kind]} fill={`url(#rnd${id})`} />
+        </G>
+      ) : null}
+      {kind === 3 ? <Polygon points={star(50, 36, 7)} fill={m[0]} stroke={m[2]} strokeWidth={0.8} /> : null}
+      {/* the shine down the metal */}
+      {kind !== 10 ? <Path d={kind === 3 ? 'M30 22 C34 14 42 9 50 8' : kind === 7 ? 'M39 24 C37 36 38 46 42 54' : 'M33 22 C33 34 36 42 42 48'} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.2} fill="none" strokeLinecap="round" /> : null}
+      {/* ribbons in your colours on the handles */}
+      {kind === 1 ? <>{ribbon(22, 30, -1)}{ribbon(78, 30, 1)}</> : null}
+      {kind === 5 ? <>{ribbon(12, 30, -1)}{ribbon(88, 30, 1)}</> : null}
+      {kind === 7 || kind === 9 ? <>{ribbon(20, 40, -1)}{ribbon(80, 40, 1)}</> : null}
+
+      {/* the plinth: dark wood, a stripe in your kit, an engraved plate */}
+      <Path d="M26 72 L74 72 L77 93 L23 93 Z" fill={`url(#wood${id})`} />
+      <Rect x={24.5} y={74} width={51} height={3} fill={a} />
+      <Rect x={33} y={80} width={34} height={9} rx={1} fill={m[1]} stroke={m[2]} strokeWidth={0.6} />
+      <SvgText x={50} y={87} fontSize={7} fontWeight="900" fill={m[2]} textAnchor="middle" letterSpacing={1}>{look.number ? `#${look.number}` : initials(name)}</SvgText>
+      {kind >= 9 ? <><Path d={glint(80, 16, 5)} fill="#FFFFFF" /><Path d={glint(20, 50, 3.5)} fill="#FFFFFF" /></> : null}
     </Svg>
   );
 }
 
-/** A match ball: classic panels in your kit, your initials on a panel, your level's metal trim. */
+/** a five-sided panel at the origin, pointing up */
+const PENT = Array.from({ length: 5 }, (_, i) => { const t = -Math.PI / 2 + (i / 5) * Math.PI * 2; return `${Math.cos(t)},${Math.sin(t)}`; }).join(' ');
+
+/**
+ * Your kit's design, drawn to wrap round a ball (centre 50,48, radius 40): stripes run pole to
+ * pole and hoops round it, sashes and chevrons follow its curve.
+ */
+function BallDesign({ design, a, b, acc: acc0 }: { design: string; a: string; b: string; acc: string }) {
+  // the ball is white, so a white accent would vanish: use the kit colour instead
+  const acc = inkOn(acc0) === '#120818' ? a : acc0;
+  const lat = (y: number, w: number, col: string) => {
+    const rx = Math.sqrt(Math.max(0, 40 * 40 - (y - 48) ** 2));
+    return <Path d={`M${50 - rx} ${y} A${rx} ${rx * 0.22} 0 0 0 ${50 + rx} ${y}`} stroke={col} strokeWidth={w} fill="none" />;
+  };
+  const lon = (rx: number, w: number, col: string) =>
+    rx < 1 ? <Rect x={50 - w / 2} y={0} width={w} height={100} fill={col} /> : <Ellipse cx={50} cy={48} rx={rx} ry={40} stroke={col} strokeWidth={w} fill="none" />;
+  switch (design) {
+    case 'stripes':
+      return <G>{lon(0, 8, a)}{lon(26, 7, a)}</G>;
+    case 'hoops':
+      return <G>{[22, 40, 58, 76].map((y) => <G key={y}>{lat(y, 7, a)}</G>)}</G>;
+    case 'halves':
+      return <Path d="M50 8 A16 40 0 0 1 50 88 L100 88 L100 8 Z" fill={a} />;
+    case 'sash':
+      return <G transform="rotate(-32 50 48)"><Path d="M10 48 A40 13 0 0 0 90 48" stroke={acc} strokeWidth={11} fill="none" /></G>;
+    case 'chevron':
+      return <Path d="M14 28 Q34 60 50 66 Q66 60 86 28" stroke={acc} strokeWidth={9} fill="none" strokeLinejoin="round" />;
+    case 'quarters':
+      return (
+        <G>
+          <Path d="M50 8 C60 8 66 30 66 48 L90 48 C90 26 72 8 50 8 Z" fill={a} />
+          <Path d="M50 88 C40 88 34 66 34 48 L10 48 C10 70 28 88 50 88 Z" fill={a} />
+        </G>
+      );
+    case 'bolt':
+      return <Polygon points="58,6 30,52 47,52 36,92 72,42 54,42 66,6" fill={acc} />;
+    case 'stars':
+      return <G>{[[34, 30, 7], [66, 26, 5], [62, 64, 7], [30, 66, 5], [80, 48, 4], [20, 46, 4]].map(([x, y, r], i) => <Polygon key={i} points={star(x, y, r)} fill={acc} />)}</G>;
+    case 'crown':
+      return <G><Polygon points="30,36 30,20 40,28 50,14 60,28 70,20 70,36" fill={acc} /><Rect x={30} y={37} width={40} height={4} fill={acc} /></G>;
+    case 'galaxy':
+      return (
+        <G>
+          <Rect x={0} y={0} width={100} height={100} fill="#120A2E" />
+          <Ellipse cx={50} cy={48} rx={42} ry={12} fill={acc} opacity={0.35} transform="rotate(-25 50 48)" />
+          <Ellipse cx={50} cy={48} rx={26} ry={5} fill="#FFFFFF" opacity={0.35} transform="rotate(-25 50 48)" />
+          {Array.from({ length: 22 }, (_, i) => <Rect key={i} x={10 + ((i * 37) % 80)} y={10 + ((i * 53) % 78)} width={1.2} height={1.2} fill="#FFFFFF" />)}
+        </G>
+      );
+    default:
+      return null;
+  }
+}
+
+/** A match ball: white with your kit's design wrapped round it, panels and seams, lit like a sphere. */
 export function Ball({ name, look, size = 120 }: { name: string; look: ArtLook; size?: number }) {
   const id = useSvgId();
   const [a, b] = look.kit.colors;
+  const acc = look.kit.accent;
   const mat = materialFor(look.level);
-  const panel = (cx: number, cy: number, r: number, rot: number) =>
-    Array.from({ length: 5 }, (_, i) => { const t = rot + (i / 5) * Math.PI * 2; return `${cx + Math.cos(t) * r},${cy + Math.sin(t) * r}`; }).join(' ');
+  const galaxy = look.design.key === 'galaxy';
+  const panelCol = galaxy ? acc : b;
+  // the outer ring of panels, foreshortened as they turn away from you
+  const ring = Array.from({ length: 5 }, (_, i) => { const t = -Math.PI / 2 + Math.PI / 5 + (i / 5) * Math.PI * 2; return { t, x: 50 + Math.cos(t) * 31, y: 48 + Math.sin(t) * 31 }; });
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
         <ClipPath id={`bl${id}`}><Ellipse cx={50} cy={48} rx={40} ry={40} /></ClipPath>
-        <LinearGradient id={`sh${id}`} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.45} />
-          <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
-          <Stop offset="1" stopColor="#000000" stopOpacity={0.45} />
-        </LinearGradient>
+        <RadialGradient id={`sh${id}`} cx="36%" cy="30%" r="75%">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <Stop offset="0.35" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="0.8" stopColor="#000000" stopOpacity={0.25} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0.6} />
+        </RadialGradient>
       </Defs>
       <Ellipse cx={50} cy={95} rx={26} ry={3} fill="#000" opacity={0.35} />
       <G clipPath={`url(#bl${id})`}>
         <Rect x={0} y={0} width={100} height={100} fill="#F4F4F6" />
-        <G opacity={0.9}><DesignLayer design={look.design.key} w={100} h={100} b={a} acc={b} /></G>
-        <Polygon points={panel(50, 48, 14, -Math.PI / 2)} fill={b} stroke={mat.metal[2]} strokeWidth={1.2} />
-        {Array.from({ length: 5 }, (_, i) => {
-          const t = -Math.PI / 2 + (i / 5) * Math.PI * 2;
-          return <Polygon key={i} points={panel(50 + Math.cos(t) * 34, 48 + Math.sin(t) * 34, 12, t + Math.PI / 5)} fill={b} stroke={mat.metal[2]} strokeWidth={1.2} />;
-        })}
-        {Array.from({ length: 5 }, (_, i) => {
-          const t = -Math.PI / 2 + (i / 5) * Math.PI * 2;
-          return <Path key={`s${i}`} d={`M${50 + Math.cos(t) * 14} ${48 + Math.sin(t) * 14} L${50 + Math.cos(t) * 22} ${48 + Math.sin(t) * 22}`} stroke={mat.metal[2]} strokeWidth={1.2} />;
-        })}
+        <BallDesign design={look.design.key} a={a} b={b} acc={acc} />
+        {/* seams from the centre panel out to the ring */}
+        {ring.map((p, i) => <Path key={`s${i}`} d={`M${50 + Math.cos(p.t) * 11} ${48 + Math.sin(p.t) * 11} Q${50 + Math.cos(p.t) * 20} ${48 + Math.sin(p.t) * 20 - 1} ${p.x - Math.cos(p.t) * 6} ${p.y - Math.sin(p.t) * 6}`} stroke="#000" strokeOpacity={0.28} strokeWidth={0.9} fill="none" />)}
+        <Polygon points={PENT} transform="translate(50 48) scale(12)" fill={panelCol} stroke="#000" strokeOpacity={0.35} strokeWidth={0.08} />
+        {ring.map((p, i) => (
+          <Polygon key={i} points={PENT} fill={panelCol} stroke="#000" strokeOpacity={0.35} strokeWidth={0.08}
+            transform={`translate(${p.x} ${p.y}) rotate(${(p.t * 180) / Math.PI + 90}) scale(10 6.5)`} />
+        ))}
         <Rect x={0} y={0} width={100} height={100} fill={`url(#sh${id})`} />
       </G>
-      <Ellipse cx={50} cy={48} rx={40} ry={40} fill="none" stroke={mat.metal[1]} strokeWidth={2.5} />
-      <SvgText x={50} y={53} fontSize={12} fontWeight="900" fill={inkOn(b)} textAnchor="middle">{initials(name)}</SvgText>
-      <Ellipse cx={36} cy={30} rx={8} ry={5} fill="#FFFFFF" opacity={0.35} />
-      {mat.sparkle ? <Path d={glint(80, 16, 5)} fill="#FFFFFF" /> : null}
+      <Ellipse cx={50} cy={48} rx={40} ry={40} fill="none" stroke={mat.metal[1]} strokeWidth={1.6} />
+      <SvgText x={50} y={51.5} fontSize={9} fontWeight="900" fill={inkOn(panelCol)} textAnchor="middle">{initials(name)}</SvgText>
+      <Ellipse cx={36} cy={28} rx={7} ry={4} fill="#FFFFFF" opacity={0.45} transform="rotate(-30 36 28)" />
+      {mat.sparkle ? <Path d={glint(82, 16, 5)} fill="#FFFFFF" /> : null}
     </Svg>
   );
 }
 
-/** The Golden Boot: a boot in your level's metal, studs and all, on a plinth in your kit. */
+/**
+ * A football boot in your kit: the design on the upper, a sole plate in your second colour,
+ * studs and eyelets in your level's metal. At level 10 it's the real Golden Boot.
+ */
 export function Boot({ name, look, size = 120 }: { name: string; look: ArtLook; size?: number }) {
   const id = useSvgId();
-  const [a, b] = look.kit.colors;
-  const mat = materialFor(Math.min(9, Math.max(7, look.level))); // it's the Golden Boot: always gold
+  const golden = look.level >= 10;
+  const [a0, b] = look.kit.colors;
+  const acc = look.kit.accent;
+  const mat = materialFor(look.level);
+  const gold = TROPHY_METAL[7];
+  const a = golden ? gold[1] : a0;
+  const upper = 'M14 44 C13 36 18 31 26 31 L38 31 C42 31 44 34 47 37 C55 42 67 45 78 48 C87 51 91 56 89 61 L16 62 C13 60 13 52 14 44 Z';
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
-        <LinearGradient id={`bt${id}`} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={mat.metal[0]} />
-          <Stop offset="0.45" stopColor={mat.metal[1]} />
-          <Stop offset="1" stopColor={mat.metal[2]} />
+        <ClipPath id={`up${id}`}><Path d={upper} /></ClipPath>
+        <LinearGradient id={`vol${id}`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.35} />
+          <Stop offset="0.45" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0.45} />
         </LinearGradient>
-        <ClipPath id={`pl${id}`}><Rect x={20} y={74} width={60} height={20} rx={2} /></ClipPath>
+        <LinearGradient id={`wood${id}`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#5A3420" />
+          <Stop offset="1" stopColor="#24120A" />
+        </LinearGradient>
       </Defs>
       <Ellipse cx={50} cy={96} rx={32} ry={3} fill="#000" opacity={0.35} />
-      {/* the boot, toe to the right */}
-      <Path d="M24 30 C24 24 28 22 32 22 L48 22 C50 30 52 37 57 41 C68 43 80 45 87 51 C91 56 88 62 81 62 L24 62 C19 62 17 57 18 52 Z" fill={`url(#bt${id})`} stroke="#000" strokeOpacity={0.4} strokeWidth={1} />
-      <Path d="M24 30 C24 24 28 22 32 22 L48 22 L48 26 L24 28 Z" fill={mat.metal[2]} opacity={0.55} />
-      {[0, 1, 2, 3].map((i) => <Path key={i} d={`M${46 + i * 4} ${30 + i * 3} L${56 + i * 4} ${33 + i * 3}`} stroke={mat.metal[0]} strokeWidth={1.6} strokeLinecap="round" />)}
-      <Path d="M18 52 C16 44 20 38 26 36" stroke={mat.metal[2]} strokeWidth={1.2} fill="none" opacity={0.7} />
-      <Path d="M22 58 C40 56 62 56 84 58" stroke={mat.metal[2]} strokeWidth={1.2} fill="none" opacity={0.8} />
-      {[26, 38, 56, 70].map((x) => <Rect key={x} x={x} y={62} width={4} height={5} rx={1} fill={mat.metal[2]} />)}
-      <Path d="M28 32 C30 42 36 50 50 54" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.5} fill="none" strokeLinecap="round" />
-      <Path d={glint(80, 40, 5)} fill="#FFFFFF" />
-      <G clipPath={`url(#pl${id})`}>
-        <Rect x={0} y={74} width={100} height={20} fill={a} />
-        <DesignLayer design={look.design.key} w={100} h={100} b={b} acc={look.kit.accent} />
+      <G transform="translate(50 76) scale(1.14) translate(-50 -71)">
+      {/* the upper, in your kit with your design */}
+      <Path d={upper} fill={a} />
+      <G clipPath={`url(#up${id})`}>
+        {golden ? null : <DesignLayer design={look.design.key} w={100} h={100} b={b} acc={acc} />}
+        {/* a sweeping side panel and the heel counter */}
+        <Path d="M20 56 C36 50 56 50 84 54 L86 58 C60 55 38 56 18 61 Z" fill={golden ? gold[0] : acc} opacity={0.9} />
+        <Path d="M12 30 L26 30 C24 40 24 52 26 62 L12 62 Z" fill={golden ? gold[2] : b} opacity={0.85} />
+        <Path d={upper} fill={`url(#vol${id})`} />
       </G>
-      <Rect x={30} y={79} width={40} height={10} rx={1} fill="#0B0410" opacity={0.8} />
-      <SvgText x={50} y={87} fontSize={7.5} fontWeight="900" fill={mat.metal[0]} textAnchor="middle" letterSpacing={1}>{look.number ? `#${look.number}` : initials(name)}</SvgText>
+      <Path d={upper} fill="none" stroke="#000" strokeOpacity={0.5} strokeWidth={1} />
+      {/* the collar, the tongue and laces */}
+      <Path d="M26 31 C30 34 36 34 40 31" stroke="#0B0410" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      <Path d="M40 31 C44 32 48 36 50 38" stroke={golden ? gold[2] : b} strokeWidth={3} fill="none" strokeLinecap="round" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <G key={i}>
+          <Path d={`M${45 + i * 5} ${36 + i * 2.2} L${50 + i * 5} ${40 + i * 2.2}`} stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" />
+          <Ellipse cx={45 + i * 5} cy={36 + i * 2.2} rx={0.9} ry={0.9} fill={mat.metal[1]} />
+        </G>
+      ))}
+      {/* the sole plate and studs */}
+      <Path d="M14 61 L90 60 C91 64 88 66 82 66 L20 66 C16 66 14 64 14 61 Z" fill={golden ? gold[2] : b} stroke="#000" strokeOpacity={0.45} strokeWidth={0.8} />
+      {[20, 30, 58, 68, 78].map((x) => <Path key={x} d={`M${x} 66 L${x + 5} 66 L${x + 4} 71 L${x + 1} 71 Z`} fill={mat.metal[1]} stroke={mat.metal[2]} strokeWidth={0.6} />)}
+      <Path d="M18 40 C22 36 30 35 36 36" stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+      {golden || mat.sparkle ? <Path d={glint(84, 42, 5)} fill="#FFFFFF" /> : null}
+      </G>
+      {/* the plinth */}
+      <Path d="M22 76 L78 76 L81 93 L19 93 Z" fill={`url(#wood${id})`} />
+      <Rect x={20.5} y={77.5} width={59} height={2.6} fill={a0} />
+      <Rect x={33} y={82} width={34} height={8} rx={1} fill={mat.metal[1]} stroke={mat.metal[2]} strokeWidth={0.6} />
+      <SvgText x={50} y={88.3} fontSize={6.5} fontWeight="900" fill={mat.metal[2]} textAnchor="middle" letterSpacing={1}>{look.number ? `#${look.number}` : initials(name)}</SvgText>
     </Svg>
   );
 }

@@ -58,13 +58,13 @@ export const ARTS: CardArt[] = [
   { key: 'ball', name: 'Match ball', unlock: 2 },
   { key: 'crest', name: 'Crest', unlock: 3 },
   { key: 'trophy', name: 'Trophy', unlock: 6 },
-  { key: 'boot', name: 'Golden Boot', unlock: 8 },
+  { key: 'boot', name: 'Boot', unlock: 8 },
 ];
 
 /** The trophy you lift changes with your level: a new piece of silverware every couple of levels. */
 export const TROPHIES: { from: number; name: string }[] = [
-  { from: 1, name: 'The Tankard' },
-  { from: 3, name: 'The Shield' },
+  { from: 1, name: 'The Sunday Cup' },
+  { from: 3, name: 'The County Shield' },
   { from: 5, name: 'Big Ears' },
   { from: 7, name: 'The Jug' },
   { from: 9, name: 'The Crown Cup' },

@@ -7,13 +7,14 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { occasion } from '@/lib/occasions';
+import { TROPHIES, trophyFor } from '@/lib/cosmetics';
 import { ARTS, DESIGNS, EFFECTS, KITS, NUMBER_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, has, keepUnlocked, lockedChoices, nextUnlock, numberOk, titleEarned, tryOnLook, type CardChoices, type Look } from '@/lib/cosmetics';
 import type { LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
 import { useCompTeams } from '@/lib/data';
 import { PlayerCard } from './PlayerCard';
 import { CardEffect, CardPattern } from './CardFx';
-import { Art } from './Art';
+import { Art, Trophy } from './Art';
 import { Button, Card, ErrorText, Input, Label, Mono, P, Row } from './ui';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -108,6 +109,24 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
                 })}
               </Grid>
             </Section>
+            {look.art.key === 'trophy' ? (
+              <Section title="Trophy cabinet" hint="Your trophy changes as you level up. Each one is its own piece of silverware.">
+                <Grid cols={3}>
+                  {TROPHIES.map((t) => {
+                    const got = info.level >= t.from;
+                    const now = trophyFor(info.level).from === t.from;
+                    return (
+                      <View key={t.from} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: now ? 2 : 1, borderColor: now ? c.gold : c.border, backgroundColor: c.surfaceAlt, opacity: got ? 1 : 0.55 }}>
+                        <Trophy name={name} look={look} kind={t.from} size={64} />
+                        <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={1}>{t.name.replace(/^The /, '')}</Text>
+                        <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : c.faint }}>{now ? 'YOURS NOW' : got ? 'EARNED' : `LVL ${t.from}`}</Text>
+                      </View>
+                    );
+                  })}
+                </Grid>
+              </Section>
+            ) : null}
+            {look.art.key === 'boot' ? <P faint style={{ fontSize: 12.5 }}>Your boot is in your kit and design, with studs in your level’s metal. At level 10 it becomes the Golden Boot.</P> : null}
             <Section title={`${look.art.name} design`} hint={`Your design goes on your ${look.art.name.toLowerCase()}, in your kit's colours.`}>
               <Grid cols={4}>
                 {DESIGNS.map((h) => (
