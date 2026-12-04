@@ -215,7 +215,7 @@ end $$;
 
 -- A day's table (everyone, or a group): points, right answers, and the fastest finisher breaks ties.
 create function lomo.tb_leaderboard(p_day date default null, p_group uuid default null, p_days int default 1)
-returns table (user_id uuid, display_name text, username extensions.citext, points bigint, correct bigint, played bigint)
+returns table (user_id uuid, display_name text, username citext, points bigint, correct bigint, played bigint)
 language plpgsql stable security definer set search_path = lomo, extensions, public as $$
 declare v_to date := coalesce(p_day, lomo.tb_today_date());
 begin
