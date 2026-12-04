@@ -15,7 +15,8 @@ import { useNow, when } from '@/lib/format';
 import { MatchCard, PointsBadge, sideColours } from '@/components/MatchCard';
 import { KitBadge } from '@/components/Art';
 import { lookFor } from '@/lib/cosmetics';
-import { Card, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader } from '@/components/ui';
+import { Button, Card, ErrorText, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader } from '@/components/ui';
+import { useScoreDrafts } from '@/lib/drafts';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Match } from '@/lib/types';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -31,6 +32,7 @@ export default function MatchScreen() {
   const submit = useSubmitPrediction(m?.competition_id ?? 'PL');
   const started = !!m && now >= Date.parse(m.kickoff);
   const split = usePredictionSplit(m?.id, started);
+  const d = useScoreDrafts(mine.data);
 
   if (match.isLoading) return <Loading />;
   if (match.isError || !m) return <LoadError error={match.error} onRetry={() => match.refetch()} />;
@@ -43,7 +45,20 @@ export default function MatchScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: home && away ? `${home.short_name} v ${away.short_name}` : 'Match' }} />
-      <MatchCard match={m} home={home} away={away} prediction={mine.data?.get(m.id)} now={now} stars={m.competition_id === 'CL'} onPredict={(h, a) => submit.mutate({ match: m.id, home: h, away: a })} />
+      <MatchCard
+        match={m} home={home} away={away} prediction={mine.data?.get(m.id)} now={now} stars={m.competition_id === 'CL'}
+        draft={d.drafts[m.id]} editing={d.editing?.side ?? null}
+        onEdit={(side) => d.setEditing(side ? { id: m.id, side } : null)} onType={(side, n) => d.type(m.id, side, n)}
+      />
+      {d.pending ? (
+        <Row gap={2}>
+          <View style={{ flex: 1 }}><Button small variant="ghost" title="Discard" onPress={d.discard} /></View>
+          <View style={{ flex: 2 }}>
+            <Button small title="Save" disabled={!d.ready.length} loading={submit.isPending} onPress={() => { const p = d.ready[0]; if (p) submit.mutate(p, { onSuccess: () => d.drop([p.match]) }); }} />
+          </View>
+        </Row>
+      ) : null}
+      <ErrorText error={submit.error} />
       <Mono size={11.5} color={c.faint} style={{ textAlign: 'center' }}>{when(m.kickoff).toUpperCase()}{stateOf(m, now) === 'open' ? ' · CHANGE IT UNTIL KICK-OFF' : ''}</Mono>
 
       {!started ? (

@@ -86,7 +86,7 @@ export default function SignUp() {
   return (
     <AuthShell
       kicker={`Step ${step} of 2`}
-      title={step === 1 ? 'Get on the grid.' : first ? `Nice one, ${first}.` : 'Nearly there.'}
+      title={step === 1 ? 'Join the league.' : first ? `Nice one, ${first}.` : 'Nearly there.'}
       subtitle={step === 1 ? 'Call every Premier League and Champions League score with your mates. It takes a minute.' : 'Now your login, and you’re in.'}
       footer={<P muted>Already playing? <LinkText onPress={() => router.replace('/sign-in')}>Sign in</LinkText></P>}
     >

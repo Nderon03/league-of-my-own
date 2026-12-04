@@ -1,9 +1,9 @@
 /**
- * MATCHDAY: every fixture in the round, split-colour cards, set your score and it saves itself.
+ * MATCHDAY: every fixture in the round (swipe for the next one), type your scores, then Save.
  * Premier League under purple skies, the Champions League under the stars.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,10 @@ import { byDay, countdown, currentRoundIndex, roundsOf, summarise, type Round } 
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { Wordmark } from '@/components/Logo';
-import { ErrorText, LoadError } from '@/components/ui';
+import { LoadError } from '@/components/ui';
+import { useScoreDrafts } from '@/lib/drafts';
+
+const native = Platform.OS !== 'web';
 import { useNow } from '@/lib/format';
 
 export default function MatchdayScreen() {
@@ -30,20 +33,59 @@ export default function MatchdayScreen() {
   const preds = useMyPredictions(comp);
   const submit = useSubmitPrediction(comp);
   const rounds = useMemo(() => roundsOf(matches.data ?? []), [matches.data]);
+  const d = useScoreDrafts(preds.data);
 
   // which round you're on, per competition (switching back keeps your place)
   const [picked, setPicked] = useState<Record<string, number>>({});
   const current = useMemo(() => currentRoundIndex(rounds, now), [rounds]); // eslint-disable-line react-hooks/exhaustive-deps
   const index = Math.min(picked[comp] ?? current, Math.max(0, rounds.length - 1));
   const round = rounds[index];
-  const go = (i: number) => setPicked((p) => ({ ...p, [comp]: Math.max(0, Math.min(rounds.length - 1, i)) }));
 
-  // a quick fade as the round changes, so it feels like turning a page
-  const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    fade.setValue(0.25);
-    Animated.timing(fade, { toValue: 1, duration: 260, useNativeDriver: true }).start();
-  }, [round?.key, comp, fade]);
+  // swipe left/right for the next/previous round: the page follows your finger, then slides
+  const slide = useRef(new Animated.Value(0)).current;
+  const width = useWindowDimensions().width;
+  const go = (i: number) => {
+    const to = Math.max(0, Math.min(rounds.length - 1, i));
+    if (to === index) { Animated.spring(slide, { toValue: 0, useNativeDriver: native }).start(); return; }
+    const dir = to > index ? -1 : 1;
+    d.setEditing(null);
+    Animated.timing(slide, { toValue: dir * width * 0.6, duration: 140, useNativeDriver: native }).start(() => {
+      setPicked((p) => ({ ...p, [comp]: to }));
+      slide.setValue(-dir * width * 0.35);
+      Animated.spring(slide, { toValue: 0, useNativeDriver: native, speed: 18, bounciness: 3 }).start();
+    });
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const swipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+    onPanResponderMove: (_e, g) => slide.setValue(g.dx * 0.45),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dx < -60 || g.vx < -0.5) goRef.current(indexRef.current + 1);
+      else if (g.dx > 60 || g.vx > 0.5) goRef.current(indexRef.current - 1);
+      else Animated.spring(slide, { toValue: 0, useNativeDriver: native }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(slide, { toValue: 0, useNativeDriver: native }).start(),
+  }), [slide]);
+
+  // save everything you've typed, in one go
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<Error | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const save = async () => {
+    setSaving(true); setSaveError(null); d.setEditing(null);
+    const done: number[] = [];
+    let failed: Error | null = null;
+    for (const p of d.ready) {
+      try { await submit.mutateAsync(p); done.push(p.match); } catch (e) { failed = e as Error; }
+    }
+    d.drop(done);
+    setSaving(false);
+    if (failed) setSaveError(failed);
+    if (done.length) { setToast(`${done.length} saved`); setTimeout(() => setToast(null), 1800); }
+  };
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
@@ -52,34 +94,34 @@ export default function MatchdayScreen() {
     setRefreshing(false);
   };
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const halfDone = d.pending - d.ready.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
+        contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(d.pending ? 28 : 16), paddingHorizontal: space(4), gap: space(3), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" />}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ gap: space(3) }}>
           <Wordmark size={18} />
-          <CompSwitch value={comp} onChange={(v) => { setComp(v); scroll.current?.scrollTo({ y: 0, animated: false }); }} />
+          <CompSwitch value={comp} onChange={(v) => { d.setEditing(null); setComp(v); scroll.current?.scrollTo({ y: 0, animated: false }); }} />
         </View>
 
         {matches.isError ? <LoadError error={matches.error} onRetry={() => matches.refetch()} /> : null}
-        {submit.isError ? <ErrorText error={submit.error} /> : null}
 
         {round ? (
           <>
             <RoundPicker rounds={rounds} index={index} onPick={go} accent={theme.accent} current={current} />
-            <Animated.View style={{ gap: space(4), opacity: fade }}>
+            <Animated.View {...swipe.panHandlers} style={{ gap: space(3), transform: [{ translateX: slide }] }}>
               <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} />
               <SeasonNudge comp={comp} now={now} />
-              {byDay(round.matches).map((d) => (
-                <View key={d.day} style={{ gap: space(2) }}>
-                  <Text style={st.day}>{d.day.toUpperCase()}</Text>
-                  {d.matches.map((m) => (
+              {byDay(round.matches).map((day) => (
+                <View key={day.day} style={{ gap: space(2) }}>
+                  <Text style={st.day}>{day.day.toUpperCase()}</Text>
+                  {day.matches.map((m) => (
                     <MatchCard
                       key={m.id}
                       match={m}
@@ -88,7 +130,11 @@ export default function MatchdayScreen() {
                       prediction={preds.data?.get(m.id)}
                       now={now}
                       stars={comp === 'CL'}
-                      onPredict={(h, a) => submit.mutate({ match: m.id, home: h, away: a })}
+                      accent={theme.accent}
+                      draft={d.drafts[m.id]}
+                      editing={d.editing?.id === m.id ? d.editing.side : null}
+                      onEdit={(side) => d.setEditing(side ? { id: m.id, side } : null)}
+                      onType={(side, n) => d.type(m.id, side, n)}
                       onOpen={() => router.push(`/match/${m.id}`)}
                     />
                   ))}
@@ -107,6 +153,33 @@ export default function MatchdayScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* the save bar: nothing is sent until you press it */}
+      {d.pending || toast ? (
+        <View style={st.saveWrap} pointerEvents="box-none">
+          <View style={st.saveBar}>
+            {d.pending ? (
+              <>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.saveTitle}>{d.ready.length ? `${d.ready.length} to save` : 'Finish the score'}</Text>
+                  <Text style={st.saveSub} numberOfLines={1}>{saveError ? saveError.message : halfDone ? `${halfDone} still needs the other side` : 'Change them any time before kick-off'}</Text>
+                </View>
+                <Pressable onPress={d.discard} hitSlop={8} accessibilityRole="button" style={st.discard}>
+                  <Text style={st.discardText}>Discard</Text>
+                </Pressable>
+                <Pressable onPress={save} disabled={!d.ready.length || saving} accessibilityRole="button" style={({ pressed }) => [st.saveBtn, { backgroundColor: theme.accent, opacity: !d.ready.length ? 0.4 : 1 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+                  {saving ? <ActivityIndicator color={theme.onAccent} /> : <Text style={[st.saveBtnText, { color: theme.onAccent }]}>Save</Text>}
+                </Pressable>
+              </>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, justifyContent: 'center', paddingVertical: 6 }}>
+                <Ionicons name="checkmark-circle" size={20} color={theme.accent} />
+                <Text style={st.saveTitle}>{toast}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -186,7 +259,7 @@ function Summary({ round, preds, now, accent }: { round: Round; preds: Map<numbe
         <Animated.View style={[st.fill, { backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
       </View>
       {s.openUnpredicted > 0 ? (
-        <Text style={st.sumNote}>{s.openUnpredicted} still to call — tap + on a card to start.</Text>
+        <Text style={st.sumNote}>{s.openUnpredicted} still to call. Tap a score to start.</Text>
       ) : s.open > 0 ? (
         <Text style={st.sumNote}>All in. You can change any score until its kick-off.</Text>
       ) : null}
@@ -245,6 +318,14 @@ const st = StyleSheet.create({
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, backgroundColor: 'rgba(245,196,81,0.14)', borderWidth: 1, borderColor: 'rgba(245,196,81,0.45)' },
   nudgeTitle: { fontFamily: font.bodySemi, fontSize: 15, color: '#FFFFFF' },
   nudgeBody: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
+  saveWrap: { position: 'absolute', left: 0, right: 0, bottom: space(3), alignItems: 'center', paddingHorizontal: space(3) },
+  saveBar: { width: '100%', maxWidth: 608, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 16, borderRadius: radius.lg, backgroundColor: 'rgba(12,6,18,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  saveTitle: { fontFamily: font.bodySemi, fontSize: 15, color: '#FFFFFF' },
+  saveSub: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.6)' },
+  discard: { paddingHorizontal: 8, paddingVertical: 10 },
+  discardText: { fontFamily: font.bodySemi, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
+  saveBtn: { minWidth: 84, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  saveBtnText: { fontFamily: font.displayHeavy, fontSize: 16, letterSpacing: 0.4 },
   empty: { alignItems: 'center', gap: 8, padding: space(8), borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.25)' },
   emptyTitle: { fontFamily: font.displayHeavy, fontSize: 20, color: '#FFFFFF' },
   emptyBody: { fontFamily: font.body, fontSize: 14, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
