@@ -113,8 +113,8 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
             <Text style={{ fontFamily: font.displayHeavy, fontSize: nameSize, lineHeight: nameSize * 1.05, color: ink, textTransform: 'uppercase', ...shadow }} numberOfLines={twoLines ? 2 : 1}>{name}</Text>
             <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft, ...shadow }} numberOfLines={1}>@{username}</Text>
             {look.title ? (
-              <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: c.gold, backgroundColor: 'rgba(18,8,24,0.6)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm }}>
-                <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: c.gold }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
+              <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: '#F5C451', backgroundColor: 'rgba(18,8,24,0.6)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm }}>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: '#F5C451' }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
               </View>
             ) : null}
             {look.tagline && !(twoLines && width < 380) ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic', ...shadow }} numberOfLines={2}>“{look.tagline}”</Text> : null}

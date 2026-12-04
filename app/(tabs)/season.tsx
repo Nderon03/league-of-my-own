@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
+import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
 import { useAllSeasonPicks, useClearSeasonPick, useCompTeams, useCompetition, useMySeasonPicks, usePickCategories, usePlayers, useSeasonResults, useSubmitSeasonPick, useTeams } from '@/lib/data';
 import type { CompId, PickCategory, Player, SeasonPick, Team } from '@/lib/types';
@@ -189,7 +189,7 @@ function Slot({ label, team, player, playerTeam, empty, locked, right, half, onP
   onPress: () => void; onClear?: () => void;
 }) {
   const bg = team?.primary_color ?? playerTeam?.primary_color ?? null;
-  const ink = bg ? inkOn(bg) : '#FFFFFF';
+  const ink = bg ? inkOn(bg) : fg();
   const pop = useRef(new Animated.Value(1)).current;
   const key = team?.id ?? player?.id ?? 0;
   useEffect(() => {
@@ -204,12 +204,12 @@ function Slot({ label, team, player, playerTeam, empty, locked, right, half, onP
         disabled={locked}
         accessibilityRole="button"
         accessibilityLabel={empty ? 'Make a pick' : `${team?.name ?? player?.name}${locked ? '' : ', tap to change'}`}
-        style={({ pressed }) => [st.slot, empty ? st.slotEmpty : { backgroundColor: bg ?? c.raised, borderColor: right === true ? c.primary : right === false ? 'rgba(255,107,107,0.8)' : 'rgba(255,255,255,0.25)' }, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [st.slot, empty ? st.slotEmpty : { backgroundColor: bg ?? c.raised, borderColor: right === true ? c.primary : right === false ? 'rgba(255,107,107,0.8)' : wash(0.25) }, pressed && { opacity: 0.85 }]}
       >
-        {label ? <Text style={[st.slotNum, { color: empty ? 'rgba(255,255,255,0.5)' : ink }]}>{label}</Text> : null}
+        {label ? <Text style={[st.slotNum, { color: empty ? fg(0.5) : ink }]}>{label}</Text> : null}
         {empty ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-            <Ionicons name={locked ? 'remove' : 'add-circle'} size={18} color="rgba(255,255,255,0.7)" />
+            <Ionicons name={locked ? 'remove' : 'add-circle'} size={18} color={fg(0.7)} />
             <Text style={st.slotEmptyText}>{locked ? 'No pick' : 'Pick'}</Text>
           </View>
         ) : (
@@ -218,7 +218,7 @@ function Slot({ label, team, player, playerTeam, empty, locked, right, half, onP
             {player ? <Text style={[st.slotSub, { color: ink }]} numberOfLines={1}>{playerTeam?.short_name ?? ''}</Text> : null}
           </View>
         )}
-        {right === true ? <Ionicons name="checkmark-circle" size={18} color={c.primary} /> : right === false ? <Ionicons name="close-circle" size={18} color="#FF6B6B" /> : null}
+        {right === true ? <Ionicons name="checkmark-circle" size={18} color={c.primary} /> : right === false ? <Ionicons name="close-circle" size={18} color={c.bad} /> : null}
         {onClear && !locked ? (
           <Pressable onPress={onClear} hitSlop={10} accessibilityLabel="Remove pick">
             <Ionicons name="close" size={16} color={ink} style={{ opacity: 0.75 }} />
@@ -307,31 +307,31 @@ function Picker({ comp, cat, slot, taken, current, players, playersLoading, team
   );
 }
 
-const st = StyleSheet.create({
-  kicker: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.6, color: 'rgba(255,255,255,0.7)' },
-  title: { fontFamily: font.displayHeavy, fontSize: 36, lineHeight: 38, color: '#FFFFFF', marginTop: -space(3) },
-  banner: { backgroundColor: 'rgba(0,0,0,0.34)', borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: 1, borderColor: 'rgba(245,196,81,0.35)' },
+const st = themed(() => StyleSheet.create({
+  kicker: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.6, color: fg(0.7) },
+  title: { fontFamily: font.displayHeavy, fontSize: 36, lineHeight: 38, color: fg(), marginTop: -space(3) },
+  banner: { backgroundColor: shade(0.34), borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: 1, borderColor: 'rgba(245,196,81,0.35)' },
   bannerLabel: { fontFamily: font.mono, fontSize: 10.5, letterSpacing: 1, color: c.gold },
-  bannerTitle: { fontFamily: font.displayHeavy, fontSize: 18, color: '#FFFFFF' },
-  bannerBody: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.78)' },
-  cd: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: radius.md, paddingVertical: 8, alignItems: 'center' },
+  bannerTitle: { fontFamily: font.displayHeavy, fontSize: 18, color: fg() },
+  bannerBody: { fontFamily: font.body, fontSize: 13, color: fg(0.78) },
+  cd: { flex: 1, backgroundColor: shade(0.35), borderRadius: radius.md, paddingVertical: 8, alignItems: 'center' },
   cdNum: { fontFamily: font.mono, fontSize: 28 },
-  cdLabel: { fontFamily: font.mono, fontSize: 9.5, color: 'rgba(255,255,255,0.6)', letterSpacing: 1 },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  cdLabel: { fontFamily: font.mono, fontSize: 9.5, color: fg(0.6), letterSpacing: 1 },
+  track: { height: 6, borderRadius: 3, backgroundColor: wash(0.12), overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
-  cat: { backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.lg, padding: space(3.5), gap: space(3), borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  cat: { backgroundColor: shade(0.3), borderRadius: radius.lg, padding: space(3.5), gap: space(3), borderWidth: 1, borderColor: wash(0.1) },
   catIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(245,196,81,0.16)', alignItems: 'center', justifyContent: 'center' },
-  catTitle: { flex: 1, fontFamily: font.displayHeavy, fontSize: 17, color: '#FFFFFF' },
+  catTitle: { flex: 1, fontFamily: font.displayHeavy, fontSize: 17, color: fg() },
   catPts: { fontFamily: font.mono, fontSize: 13, color: c.gold },
   slot: { minHeight: 50, borderRadius: radius.md, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  slotEmpty: { borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.04)' },
-  slotEmptyText: { fontFamily: font.bodySemi, fontSize: 14, color: 'rgba(255,255,255,0.75)' },
+  slotEmpty: { borderStyle: 'dashed', borderColor: wash(0.3), backgroundColor: wash(0.04) },
+  slotEmptyText: { fontFamily: font.bodySemi, fontSize: 14, color: fg(0.75) },
   slotNum: { fontFamily: font.mono, fontSize: 13, width: 14 },
   slotName: { fontFamily: font.displayHeavy, fontSize: 15, textTransform: 'uppercase' },
   slotSub: { fontFamily: font.bodySemi, fontSize: 11.5, opacity: 0.85 },
-  answer: { fontFamily: font.bodySemi, fontSize: 12.5, color: 'rgba(255,255,255,0.75)' },
+  answer: { fontFamily: font.bodySemi, fontSize: 12.5, color: fg(0.75) },
   hint: { fontFamily: font.body, fontSize: 13, color: c.muted, textAlign: 'center', padding: space(2) },
-  foot: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center', paddingHorizontal: space(2) },
+  foot: { fontFamily: font.body, fontSize: 12, color: fg(0.6), textAlign: 'center', paddingHorizontal: space(2) },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '86%', backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space(4), gap: space(3), maxWidth: 640, width: '100%', alignSelf: 'center' },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.borderStrong },
@@ -347,4 +347,4 @@ const st = StyleSheet.create({
   playerBar: { width: 6, alignSelf: 'stretch', borderRadius: 3 },
   playerName: { fontFamily: font.bodySemi, fontSize: 15, color: c.text },
   playerSub: { fontFamily: font.body, fontSize: 12, color: c.muted },
-});
+}));

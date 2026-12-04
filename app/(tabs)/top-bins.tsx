@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
+import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
 import { CompBackdrop } from '@/components/Stadium';
 import { GoalShot, type ShotOutcome } from '@/components/Goal';
 import { useReducedMotion } from '@/components/CardFx';
@@ -153,10 +153,10 @@ function ShotStrip({ shots, current, onPick }: { shots: Shot[]; current?: number
       {shots.map((s) => {
         const on = s.slot === current;
         const done = s.state === 'done';
-        const bg = done ? (s.correct ? c.primary : 'rgba(255,107,107,0.85)') : 'rgba(255,255,255,0.08)';
+        const bg = done ? (s.correct ? c.primary : 'rgba(255,107,107,0.85)') : wash(0.08);
         return (
           <Pressable key={s.slot} onPress={() => onPick(s.slot)} disabled={!done} accessibilityRole="button" accessibilityLabel={`Shot ${s.slot}${done ? (s.correct ? `, scored, ${s.points} points` : ', missed') : ''}`} style={{ alignItems: 'center', gap: 4, flex: 1, minWidth: 0 }}>
-            <View style={[st.dot, { backgroundColor: bg, borderColor: on ? '#FFFFFF' : done ? 'transparent' : DIFF_COLOR[s.difficulty] + '66', borderWidth: on ? 2.5 : 1.5 }]}>
+            <View style={[st.dot, { backgroundColor: bg, borderColor: on ? fg() : done ? 'transparent' : DIFF_COLOR[s.difficulty] + '66', borderWidth: on ? 2.5 : 1.5 }]}>
               {done ? <Ionicons name={s.correct ? 'football' : 'close'} size={15} color={s.correct ? c.onPrimary : '#FFFFFF'} /> : <Text style={st.dotText}>{s.slot}</Text>}
             </View>
             <Text style={[st.dotPts, { color: done && s.correct ? c.text : c.faint }]} numberOfLines={1}>{done ? (s.correct ? s.points : '–') : s.difficulty[0].toUpperCase()}</Text>
@@ -242,7 +242,7 @@ function Question({ live, busy, onShoot }: { live: Live; busy: boolean; onShoot:
             onPress={() => { buzz('tap'); setPicked(i); fired.current = true; onShoot(i); }}
             accessibilityRole="button"
             accessibilityLabel={`${LETTERS[i]}: ${o}`}
-            style={({ pressed }) => [st.option, { borderColor: picked === i ? '#FFFFFF' : 'rgba(255,255,255,0.14)', backgroundColor: pressed || picked === i ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.28)', opacity: picked !== null && picked !== i ? 0.5 : 1 }]}
+            style={({ pressed }) => [st.option, { borderColor: picked === i ? fg() : wash(0.14), backgroundColor: pressed || picked === i ? wash(0.14) : shade(0.28), opacity: picked !== null && picked !== i ? 0.5 : 1 }]}
           >
             <View style={st.letter}><Text style={st.letterText}>{LETTERS[i]}</Text></View>
             <Text style={st.optionText}>{o}</Text>
@@ -276,7 +276,7 @@ function Options({ options, answer, choice }: { options: string[]; answer: numbe
         const right = i === answer;
         const wrong = i === choice && !right;
         return (
-          <View key={i} style={[st.option, { borderColor: right ? c.primary : wrong ? c.bad : 'rgba(255,255,255,0.08)', backgroundColor: right ? 'rgba(0,255,133,0.16)' : wrong ? 'rgba(255,107,107,0.16)' : 'rgba(0,0,0,0.2)', opacity: right || wrong ? 1 : 0.55 }]}>
+          <View key={i} style={[st.option, { borderColor: right ? c.primary : wrong ? c.bad : wash(0.08), backgroundColor: right ? 'rgba(0,255,133,0.16)' : wrong ? 'rgba(255,107,107,0.16)' : shade(0.2), opacity: right || wrong ? 1 : 0.55 }]}>
             <View style={[st.letter, right && { backgroundColor: c.primary }, wrong && { backgroundColor: c.bad }]}>
               {right ? <Ionicons name="checkmark" size={15} color={c.onPrimary} /> : wrong ? <Ionicons name="close" size={15} color="#FFFFFF" /> : <Text style={st.letterText}>{LETTERS[i]}</Text>}
             </View>
@@ -372,7 +372,7 @@ function FullTime({ today }: { today: Today }) {
   }
   const verdict = right === 10 ? 'PERFECT TEN' : right >= 8 ? 'WORLD CLASS' : right >= 6 ? 'SOLID SHIFT' : right >= 4 ? 'MIXED BAG' : 'ONE TO FORGET';
   return (
-    <View style={[st.card, { gap: space(3), borderColor: right === 10 ? c.gold : 'rgba(255,255,255,0.12)' }]}>
+    <View style={[st.card, { gap: space(3), borderColor: right === 10 ? c.gold : wash(0.12) }]}>
       <Text style={st.kicker}>FULL TIME · {verdict}</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
@@ -403,7 +403,7 @@ function MyRecord() {
   return (
     <View style={[st.card, { flexDirection: 'row', paddingVertical: space(3) }]}>
       {cells.map(([k, v], i) => (
-        <View key={k} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
+        <View key={k} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderLeftColor: wash(0.1) }}>
           <Text style={{ fontFamily: font.mono, fontSize: 17, color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
           <Text style={st.small}>{k.toUpperCase()}</Text>
         </View>
@@ -445,7 +445,7 @@ function Board() {
         {rows.length ? rows.slice(0, 25).map((r, i) => {
           const mine = r.user_id === userId;
           return (
-            <Pressable key={r.user_id} onPress={() => peek(r.user_id)} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${r.display_name}, ${r.points} points`} style={[st.row, i > 0 && { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }, mine && { backgroundColor: 'rgba(0,255,133,0.1)' }]}>
+            <Pressable key={r.user_id} onPress={() => peek(r.user_id)} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${r.display_name}, ${r.points} points`} style={[st.row, i > 0 && { borderTopWidth: 1, borderTopColor: wash(0.06) }, mine && { backgroundColor: 'rgba(0,255,133,0.1)' }]}>
               <Text style={[st.pos, i === 0 && { color: c.gold }]}>{i + 1}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={st.name} numberOfLines={1}>{r.display_name}{mine ? ' · you' : ''}</Text>
@@ -462,42 +462,42 @@ function Board() {
   );
 }
 
-const st = StyleSheet.create({
-  kicker: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 1.5, color: 'rgba(255,255,255,0.7)' },
-  title: { fontFamily: font.displayHeavy, fontSize: 46, lineHeight: 50, color: '#FFFFFF', letterSpacing: -0.5 },
-  sub: { fontFamily: font.body, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.78)' },
-  h2: { fontFamily: font.displayHeavy, fontSize: 20, color: '#FFFFFF' },
-  card: { backgroundColor: 'rgba(10,4,16,0.72)', borderRadius: radius.xl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', padding: space(4) },
+const st = themed(() => StyleSheet.create({
+  kicker: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 1.5, color: fg(0.7) },
+  title: { fontFamily: font.displayHeavy, fontSize: 46, lineHeight: 50, color: fg(), letterSpacing: -0.5 },
+  sub: { fontFamily: font.body, fontSize: 14, lineHeight: 20, color: fg(0.78) },
+  h2: { fontFamily: font.displayHeavy, fontSize: 20, color: fg() },
+  card: { backgroundColor: shade(0.72), borderRadius: radius.xl, borderWidth: 1, borderColor: wash(0.12), padding: space(4) },
   body: { fontFamily: font.body, fontSize: 14, lineHeight: 20, color: c.muted },
   small: { fontFamily: font.monoRegular, fontSize: 11, color: c.faint, letterSpacing: 0.5 },
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  dotText: { fontFamily: font.mono, fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+  dotText: { fontFamily: font.mono, fontSize: 11, color: fg(0.75) },
   dotPts: { fontFamily: font.mono, fontSize: 9.5 },
-  chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 9, paddingVertical: 3 },
+  chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.2), paddingHorizontal: 9, paddingVertical: 3 },
   chipText: { fontFamily: font.mono, fontSize: 10.5, color: c.text, letterSpacing: 0.5 },
   shoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: c.primary, borderRadius: radius.pill, paddingVertical: space(4) },
   shootText: { fontFamily: font.displayHeavy, fontSize: 18, color: c.onPrimary, letterSpacing: 1 },
-  ghost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingVertical: space(3) },
+  ghost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.25), paddingVertical: space(3) },
   ghostText: { fontFamily: font.bodySemi, fontSize: 15, color: c.text },
-  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: wash(0.1), overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '100%', borderRadius: 5, transformOrigin: 'left' },
   secs: { fontFamily: font.mono, fontSize: 22, width: 32, textAlign: 'right' },
-  prompt: { fontFamily: font.bodySemi, fontSize: 21, lineHeight: 27, color: '#FFFFFF' },
-  promptSmall: { fontFamily: font.bodySemi, fontSize: 16.5, lineHeight: 22, color: '#FFFFFF' },
+  prompt: { fontFamily: font.bodySemi, fontSize: 21, lineHeight: 27, color: fg() },
+  promptSmall: { fontFamily: font.bodySemi, fontSize: 16.5, lineHeight: 22, color: fg() },
   option: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderWidth: 1.5, borderRadius: radius.lg, paddingHorizontal: space(3), paddingVertical: space(3), minHeight: 52 },
-  letter: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  letterText: { fontFamily: font.mono, fontSize: 12, color: '#FFFFFF' },
-  optionText: { flex: 1, fontFamily: font.bodySemi, fontSize: 16, color: '#FFFFFF' },
+  letter: { width: 26, height: 26, borderRadius: 13, backgroundColor: wash(0.14), alignItems: 'center', justifyContent: 'center' },
+  letterText: { fontFamily: font.mono, fontSize: 12, color: fg() },
+  optionText: { flex: 1, fontFamily: font.bodySemi, fontSize: 16, color: fg() },
   verdict: { position: 'absolute', top: '18%', alignItems: 'center' },
   verdictText: { fontFamily: font.displayHeavy, fontSize: 44, letterSpacing: 1, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0 },
-  verdictPts: { fontFamily: font.mono, fontSize: 24, color: '#FFFFFF', marginTop: -4 },
-  sum: { gap: 6, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: radius.lg, padding: space(3) },
-  rule: { height: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginVertical: 2 },
+  verdictPts: { fontFamily: font.mono, fontSize: 24, color: fg(), marginTop: -4 },
+  sum: { gap: 6, backgroundColor: wash(0.05), borderRadius: radius.lg, padding: space(3) },
+  rule: { height: 1, backgroundColor: wash(0.1), marginVertical: 2 },
   fact: { flexDirection: 'row', gap: space(2), alignItems: 'flex-start', backgroundColor: 'rgba(245,196,81,0.08)', borderRadius: radius.lg, padding: space(3) },
-  seg: { flexDirection: 'row', borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', padding: 2 },
+  seg: { flexDirection: 'row', borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.2), padding: 2 },
   segBtn: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3) },
   pos: { fontFamily: font.mono, fontSize: 14, color: c.muted, width: 22 },
   name: { fontFamily: font.bodySemi, fontSize: 15, color: c.text },
   pts: { fontFamily: font.mono, fontSize: 17, color: c.text },
-});
+}));

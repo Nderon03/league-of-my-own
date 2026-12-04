@@ -12,7 +12,7 @@ import { lookFor } from '@/lib/cosmetics';
 import { KitBadge } from './Art';
 import { peek } from './CardPeek';
 import { TierRing } from './TierRing';
-import { c, font, radius } from '@/theme/tokens';
+import { c, font, radius, themed, fg, shade, wash } from '@/theme/tokens';
 
 export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: TableRow[]; me: string | null; accent?: string; compact?: boolean }) {
   const names = useNames(rows.map((r) => r.user_id));
@@ -60,17 +60,17 @@ export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: T
   );
 }
 
-const st = StyleSheet.create({
-  table: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.06)' },
-  h: { fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: 'rgba(255,255,255,0.55)' },
+const st = themed(() => StyleSheet.create({
+  table: { backgroundColor: shade(0.32), borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: wash(0.1) },
+  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: wash(0.06) },
+  h: { fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: fg(0.55) },
   num: { width: 30, textAlign: 'center' },
   pts: { width: 40, textAlign: 'right' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: wash(0.06) },
   zone: { position: 'absolute', left: 0, top: 6, bottom: 6, width: 3, borderRadius: 2 },
-  pos: { width: 28, fontFamily: font.mono, fontSize: 14, color: '#FFFFFF' },
-  name: { fontFamily: font.bodySemi, fontSize: 14.5, color: '#FFFFFF' },
-  user: { fontFamily: font.body, fontSize: 11.5, color: 'rgba(255,255,255,0.55)' },
-  num2: { width: 30, textAlign: 'center', fontFamily: font.mono, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
-  ptsVal: { width: 40, textAlign: 'right', fontFamily: font.mono, fontSize: 16, color: '#FFFFFF' },
-});
+  pos: { width: 28, fontFamily: font.mono, fontSize: 14, color: fg() },
+  name: { fontFamily: font.bodySemi, fontSize: 14.5, color: fg() },
+  user: { fontFamily: font.body, fontSize: 11.5, color: fg(0.55) },
+  num2: { width: 30, textAlign: 'center', fontFamily: font.mono, fontSize: 13, color: fg(0.8) },
+  ptsVal: { width: 40, textAlign: 'right', fontFamily: font.mono, fontSize: 16, color: fg() },
+}));

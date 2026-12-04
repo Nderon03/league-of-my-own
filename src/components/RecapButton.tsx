@@ -9,7 +9,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { Trophy } from './Art';
 import { SeasonRecap, type Recap } from './SeasonRecap';
 import { Button } from './ui';
-import { COMP_THEME } from '@/theme/tokens';
+import { COMP_THEME, COMP_THEME_DARK } from '@/theme/tokens';
 
 export function RecapButton() {
   const { profile, userId } = useAuth();
@@ -25,7 +25,7 @@ export function RecapButton() {
 
   const recap = useMemo((): Recap | null => {
     if (!profile || !userId || !season) return null;
-    const theme = COMP_THEME[comp];
+    const theme = COMP_THEME_DARK[comp]; // the shared card is always the night look
     const rows = career.rows.filter((r) => r.competition_id === comp && r.season === season);
     const n = recapNumbers(rows);
     const rankIn = (t: { user_id: string; points: number }[] | undefined) => {

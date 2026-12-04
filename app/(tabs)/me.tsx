@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppearancePicker } from '@/components/AppearancePicker';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -143,6 +144,7 @@ export default function Me() {
           <Button small variant="secondary" title="Save name" disabled={!name.trim()} onPress={async () => { await save({ display_name: name.trim(), name_set: true }); setName(''); }} />
         </Card>
         <ErrorText error={error} />
+        <Card><AppearancePicker /></Card>
         {profile.is_admin ? <Button variant="secondary" icon="construct-outline" title="The gaffer (admin)" onPress={() => router.push('/admin')} /> : null}
         <Button variant="ghost" icon="log-out-outline" title="Sign out" onPress={() => signOut()} />
       </View>

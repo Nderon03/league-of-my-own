@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, G, LinearGradient, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { COMP_THEME, c, font, radius } from '@/theme/tokens';
+import { COMP_THEME, c, font, radius, fg, shade, wash } from '@/theme/tokens';
 import type { CompId } from '@/lib/types';
 import { useReducedMotion } from './CardFx';
 
@@ -146,7 +146,7 @@ export function CompSwitch({ value, onChange }: { value: CompId; onChange: (v: C
     <View
       accessibilityRole="tablist"
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: radius.pill, padding: 3, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}
+      style={{ flexDirection: 'row', backgroundColor: shade(0.32), borderRadius: radius.pill, padding: 3, borderWidth: 1, borderColor: wash(0.12) }}
     >
       {w > 0 ? (
         <Animated.View
@@ -160,7 +160,7 @@ export function CompSwitch({ value, onChange }: { value: CompId; onChange: (v: C
         const on = id === value;
         return (
           <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(id)} style={{ flex: 1, paddingVertical: 8, alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ fontFamily: font.displayHeavy, fontSize: 13, letterSpacing: 0.8, color: on ? COMP_THEME[id].onAccent : 'rgba(255,255,255,0.72)' }}>
+            <Text numberOfLines={1} style={{ fontFamily: font.displayHeavy, fontSize: 13, letterSpacing: 0.8, color: on ? COMP_THEME[id].onAccent : fg(0.72) }}>
               {id === 'PL' ? 'PREMIER LEAGUE' : 'CHAMPIONS LEAGUE'}
             </Text>
           </Pressable>
@@ -174,10 +174,10 @@ export function CompSwitch({ value, onChange }: { value: CompId; onChange: (v: C
 export function PointsKey() {
   return (
     <View style={{ flexDirection: 'row', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-      <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: fg(0.75) }}>
         <Text style={{ color: c.primary }}>● </Text>Right result <Text style={{ fontFamily: font.mono, color: c.primary }}>+3</Text>
       </Text>
-      <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: fg(0.75) }}>
         <Text style={{ color: c.push }}>● </Text>Exact score <Text style={{ fontFamily: font.mono, color: c.push }}>+5</Text>
       </Text>
     </View>

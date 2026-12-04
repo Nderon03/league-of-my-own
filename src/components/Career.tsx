@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { KitBadge } from './Art';
 import type { Look } from '@/lib/cosmetics';
 import { BORDER_COLOR, SECTORS, type LevelInfo } from '@/lib/progress';
-import { c, font, radius, space } from '@/theme/tokens';
+import { c, font, radius, space, scheme } from '@/theme/tokens';
 
 export function LevelAvatar({ name, info, streak = 0, size = 44, look }: { name: string; info: LevelInfo; streak?: number; size?: number; look: Pick<Look, 'kit' | 'design'> }) {
   const ring = info.border === 'none' ? 'rgba(255,255,255,0.18)' : BORDER_COLOR[info.border];
@@ -46,7 +46,7 @@ export function CareerTrack({ info }: { info: LevelInfo }) {
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 22, color: c.text }} numberOfLines={1}>{info.title.toUpperCase()}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: font.mono, fontSize: 15, color: col }}>{info.xp.toLocaleString()} XP</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 15, color: scheme === 'light' ? c.text : col }}>{info.xp.toLocaleString()} XP</Text>
           <Text style={{ fontFamily: font.body, fontSize: 12, color: c.muted }}>{info.toNext.toLocaleString()} to {info.nextTitle}</Text>
         </View>
       </View>

@@ -5,7 +5,7 @@
     "scheme": "leagueofmyown",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#12061A",
     "newArchEnabled": true,
     "ios": {

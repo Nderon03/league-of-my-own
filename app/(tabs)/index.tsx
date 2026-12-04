@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
+import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
 import { useCompetition, useMatches, useMatesPicks, useMyGroupStanding, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams, QUEUED } from '@/lib/data';
 import { useHint } from '@/lib/hints';
@@ -172,7 +172,7 @@ export default function MatchdayScreen() {
                     <Pressable key={day.day} onPress={() => setUnfolded((u) => ({ ...u, [day.day]: true }))} accessibilityRole="button" style={st.folded}>
                       <Text style={st.day}>{day.day.toUpperCase()}</Text>
                       <Text style={st.foldedInfo}>{day.matches.length} played · {pts} pts</Text>
-                      <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.6)" />
+                      <Ionicons name="chevron-down" size={16} color={fg(0.6)} />
                     </Pressable>
                   );
                 }
@@ -211,7 +211,7 @@ export default function MatchdayScreen() {
           <SkeletonCards />
         ) : (
           <View style={st.empty}>
-            <Ionicons name="calendar-outline" size={28} color="#FFFFFF" />
+            <Ionicons name="calendar-outline" size={28} color={fg()} />
             <Text style={st.emptyTitle}>No fixtures yet</Text>
             <Text style={st.emptyBody}>They appear here as soon as they’re announced.</Text>
           </View>
@@ -260,7 +260,7 @@ function RoundPicker({ rounds, index, onPick, accent, current }: { rounds: Round
     <View style={{ gap: space(2) }}>
       <View style={st.roundHead}>
         <Pressable accessibilityLabel="Previous round" onPress={() => onPick(index - 1)} disabled={index === 0} hitSlop={10} style={[st.arrow, index === 0 && { opacity: 0.3 }]}>
-          <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+          <Ionicons name="chevron-back" size={22} color={fg()} />
         </Pressable>
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={st.roundLabel} numberOfLines={1}>{r.label.toUpperCase()}</Text>
@@ -271,7 +271,7 @@ function RoundPicker({ rounds, index, onPick, accent, current }: { rounds: Round
           ) : null}
         </View>
         <Pressable accessibilityLabel="Next round" onPress={() => onPick(index + 1)} disabled={index === rounds.length - 1} hitSlop={10} style={[st.arrow, index === rounds.length - 1 && { opacity: 0.3 }]}>
-          <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
+          <Ionicons name="chevron-forward" size={22} color={fg()} />
         </Pressable>
       </View>
       <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
@@ -279,8 +279,8 @@ function RoundPicker({ rounds, index, onPick, accent, current }: { rounds: Round
           const on = i === index;
           return (
             <Pressable key={x.key} onPress={() => onPick(i)} accessibilityLabel={x.label} style={[st.chip, { width: CHIP }, on && { backgroundColor: accent, borderColor: accent }]}>
-              <Text style={[st.chipText, on && { color: '#14031C' }]}>{x.short.replace('MD', '')}</Text>
-              {i === current ? <View style={[st.nowDot, { backgroundColor: on ? '#14031C' : accent }]} /> : null}
+              <Text style={[st.chipText, on && { color: c.onPrimary }]}>{x.short.replace('MD', '')}</Text>
+              {i === current ? <View style={[st.nowDot, { backgroundColor: on ? c.onPrimary : accent }]} /> : null}
             </Pressable>
           );
         })}
@@ -315,7 +315,7 @@ function Summary({ round, preds, now, accent, comp }: { round: Round; preds: Map
       ) : null}
       {soon ? (
         <View style={st.soon}>
-          <Ionicons name="alarm" size={16} color="#FFFFFF" />
+          <Ionicons name="alarm" size={16} color={fg()} />
           <Text style={st.soonText}>{soon.count === 1 ? '1 game' : `${soon.count} games`} not called · kick-off in {countdown(soon.first - now)}</Text>
         </View>
       ) : null}
@@ -335,9 +335,9 @@ function GroupLine({ comp, accent }: { comp: 'PL' | 'CL'; accent: string }) {
     : <>{g.rank === 1 ? 'Top' : ordinal(g.rank)} of {g.size} in <Text style={st.groupName}>{g.group.name}</Text>{g.rank === 1 ? (g.clear ? ` · ${g.clear} pts clear` : ' · level at the top') : ` · ${g.behind} pts off top`}</>;
   return (
     <Pressable onPress={() => router.push(g.state === 'ok' ? `/group/${g.group.id}` : '/groups')} accessibilityRole="button" style={st.groupLine}>
-      <Ionicons name={g.state === 'ok' && g.rank === 1 ? 'trophy' : 'people'} size={14} color={g.state === 'ok' && g.rank === 1 ? c.gold : 'rgba(255,255,255,0.7)'} />
+      <Ionicons name={g.state === 'ok' && g.rank === 1 ? 'trophy' : 'people'} size={14} color={g.state === 'ok' && g.rank === 1 ? c.gold : wash(0.7)} />
       <Text style={st.groupText} numberOfLines={1}>{text}</Text>
-      <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.5)" />
+      <Ionicons name="chevron-forward" size={14} color={fg(0.5)} />
     </Pressable>
   );
 }
@@ -375,7 +375,7 @@ function SeasonNudge({ comp, now }: { comp: 'PL' | 'CL'; now: number }) {
     <Pressable onPress={() => router.push('/season')} style={st.nudge} accessibilityRole="button" accessibilityLabel={`Season predictions: ${made} of ${slots} made, lock in ${countdown(lock - now)}`}>
       <Ionicons name="trophy" size={15} color={c.gold} />
       <Text style={st.nudgeTitle} numberOfLines={1}>Season predictions <Text style={{ color: c.gold }}>{made}/{slots}</Text> · lock in {countdown(lock - now)}</Text>
-      <Ionicons name="chevron-forward" size={15} color="rgba(255,255,255,0.7)" />
+      <Ionicons name="chevron-forward" size={15} color={fg(0.7)} />
     </Pressable>
   );
 }
@@ -387,46 +387,46 @@ function SkeletonCards() {
     a.start();
     return () => a.stop();
   }, [v]);
-  return <>{[0, 1, 2, 3].map((i) => <Animated.View key={i} style={{ height: 132, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.08)', opacity: v }} />)}</>;
+  return <>{[0, 1, 2, 3].map((i) => <Animated.View key={i} style={{ height: 132, borderRadius: radius.lg, backgroundColor: wash(0.08), opacity: v }} />)}</>;
 }
 
-const st = StyleSheet.create({
-  day: { fontFamily: font.displayHeavy, fontSize: 12, letterSpacing: 1.4, color: 'rgba(255,255,255,0.72)', marginTop: space(1) },
+const st = themed(() => StyleSheet.create({
+  day: { fontFamily: font.displayHeavy, fontSize: 12, letterSpacing: 1.4, color: fg(0.72), marginTop: space(1) },
   roundHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  arrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  roundLabel: { fontFamily: font.displayHeavy, fontSize: 22, color: '#FFFFFF', letterSpacing: 0.5 },
+  arrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: shade(0.3), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: wash(0.14) },
+  roundLabel: { fontFamily: font.displayHeavy, fontSize: 22, color: fg(), letterSpacing: 0.5 },
   backToNow: { fontFamily: font.bodySemi, fontSize: 12, textDecorationLine: 'underline' },
-  chip: { height: 30, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontFamily: font.mono, fontSize: 13, color: '#FFFFFF' },
+  chip: { height: 30, borderRadius: radius.md, borderWidth: 1, borderColor: wash(0.18), backgroundColor: shade(0.25), alignItems: 'center', justifyContent: 'center' },
+  chipText: { fontFamily: font.mono, fontSize: 13, color: fg() },
   nowDot: { position: 'absolute', bottom: 3, width: 4, height: 4, borderRadius: 2 },
-  summary: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: radius.lg, paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2), borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  sumLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: 1 },
-  sumBig: { fontFamily: font.displayHeavy, fontSize: 22, color: '#FFFFFF' },
-  sumMid: { fontFamily: font.bodySemi, fontSize: 13.5, color: '#FFFFFF' },
-  groupLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space(2), borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
-  groupText: { flex: 1, fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
-  groupName: { fontFamily: font.bodySemi, color: '#FFFFFF' },
+  summary: { backgroundColor: shade(0.32), borderRadius: radius.lg, paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2), borderWidth: 1, borderColor: wash(0.1) },
+  sumLabel: { fontFamily: font.mono, fontSize: 10, color: fg(0.6), letterSpacing: 1 },
+  sumBig: { fontFamily: font.displayHeavy, fontSize: 22, color: fg() },
+  sumMid: { fontFamily: font.bodySemi, fontSize: 13.5, color: fg() },
+  groupLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space(2), borderTopWidth: 1, borderTopColor: wash(0.08) },
+  groupText: { flex: 1, fontFamily: font.body, fontSize: 13, color: fg(0.8) },
+  groupName: { fontFamily: font.bodySemi, color: fg() },
   hint: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
   hintText: { fontFamily: font.bodySemi, fontSize: 13, color: c.onPrimary },
-  sumNote: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  sumNote: { fontFamily: font.body, fontSize: 13, color: fg(0.75) },
+  track: { height: 6, borderRadius: 3, backgroundColor: wash(0.12), overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: space(3), paddingVertical: 10, borderRadius: radius.pill, backgroundColor: 'rgba(245,196,81,0.1)', borderWidth: 1, borderColor: 'rgba(245,196,81,0.3)' },
-  nudgeTitle: { flex: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: '#FFFFFF' },
-  folded: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.22)' },
-  foldedInfo: { flex: 1, textAlign: 'right', fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.6)' },
+  nudgeTitle: { flex: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: fg() },
+  folded: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: shade(0.22) },
+  foldedInfo: { flex: 1, textAlign: 'right', fontFamily: font.body, fontSize: 12.5, color: fg(0.6) },
   soon: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.push, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
-  soonText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: '#FFFFFF' },
-  nudgeBody: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
+  soonText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: fg() },
+  nudgeBody: { fontFamily: font.body, fontSize: 13, color: fg(0.75) },
   saveWrap: { position: 'absolute', left: 0, right: 0, bottom: space(3), alignItems: 'center', paddingHorizontal: space(3) },
-  saveBar: { width: '100%', maxWidth: 608, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 16, borderRadius: radius.lg, backgroundColor: 'rgba(12,6,18,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  saveTitle: { fontFamily: font.bodySemi, fontSize: 15, color: '#FFFFFF' },
-  saveSub: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.6)' },
+  saveBar: { width: '100%', maxWidth: 608, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 16, borderRadius: radius.lg, backgroundColor: shade(0.96), borderWidth: 1, borderColor: wash(0.14), shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  saveTitle: { fontFamily: font.bodySemi, fontSize: 15, color: fg() },
+  saveSub: { fontFamily: font.body, fontSize: 12, color: fg(0.6) },
   discard: { paddingHorizontal: 8, paddingVertical: 10 },
-  discardText: { fontFamily: font.bodySemi, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
+  discardText: { fontFamily: font.bodySemi, fontSize: 14, color: fg(0.7) },
   saveBtn: { minWidth: 84, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   saveBtnText: { fontFamily: font.displayHeavy, fontSize: 16, letterSpacing: 0.4 },
-  empty: { alignItems: 'center', gap: 8, padding: space(8), borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.25)' },
-  emptyTitle: { fontFamily: font.displayHeavy, fontSize: 20, color: '#FFFFFF' },
-  emptyBody: { fontFamily: font.body, fontSize: 14, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
-});
+  empty: { alignItems: 'center', gap: 8, padding: space(8), borderRadius: radius.lg, backgroundColor: shade(0.25) },
+  emptyTitle: { fontFamily: font.displayHeavy, fontSize: 20, color: fg() },
+  emptyBody: { fontFamily: font.body, fontSize: 14, color: fg(0.75), textAlign: 'center' },
+}));

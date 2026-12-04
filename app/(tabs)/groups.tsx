@@ -16,7 +16,7 @@ import { CompBackdrop, CompSwitch } from '@/components/Stadium';
 import { LeagueTable } from '@/components/LeagueTable';
 import type { Group } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
-import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
+import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
 
 type Who = 'everyone' | 'friends' | string;
 
@@ -61,8 +61,8 @@ export default function Tables() {
 
         <View style={st.range}>
           {(['season', 'matchday'] as const).map((r) => (
-            <Pressable key={r} onPress={() => setRange(r)} style={[st.rangeItem, range === r && { backgroundColor: 'rgba(255,255,255,0.14)' }]} accessibilityRole="tab" accessibilityState={{ selected: range === r }}>
-              <Text style={[st.rangeText, range === r && { color: '#FFFFFF' }]}>{r === 'season' ? 'SEASON' : md ? `MATCHDAY ${md}` : 'THIS MATCHDAY'}</Text>
+            <Pressable key={r} onPress={() => setRange(r)} style={[st.rangeItem, range === r && { backgroundColor: wash(0.14) }]} accessibilityRole="tab" accessibilityState={{ selected: range === r }}>
+              <Text style={[st.rangeText, range === r && { color: fg() }]}>{r === 'season' ? 'SEASON' : md ? `MATCHDAY ${md}` : 'THIS MATCHDAY'}</Text>
             </Pressable>
           ))}
         </View>
@@ -79,7 +79,7 @@ export default function Tables() {
           <LeagueTable rows={rows} me={userId} accent={theme.accent} />
         ) : board.isLoading ? null : (
           <View style={st.empty}>
-            <Ionicons name="podium-outline" size={26} color="#FFFFFF" />
+            <Ionicons name="podium-outline" size={26} color={fg()} />
             <Text style={st.emptyTitle}>{who === 'friends' ? 'No friends here yet' : 'Nobody on the board yet'}</Text>
             <Text style={st.emptyBody}>{who === 'friends' ? 'Add friends and see how you stack up.' : 'The table fills in as the results come in.'}</Text>
             {who === 'friends' ? <Button small title="Find friends" icon="person-add-outline" onPress={() => router.push('/friends')} /> : null}
@@ -96,8 +96,8 @@ export default function Tables() {
 function Filter({ label, icon, on, onPress, accent }: { label: string; icon: string; on: boolean; onPress: () => void; accent: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.filter, on && { backgroundColor: accent, borderColor: accent }]}>
-      <Ionicons name={icon as never} size={14} color={on ? '#14031C' : '#FFFFFF'} />
-      <Text style={[st.filterText, on && { color: '#14031C' }]} numberOfLines={1}>{label}</Text>
+      <Ionicons name={icon as never} size={14} color={on ? c.onPrimary : fg()} />
+      <Text style={[st.filterText, on && { color: c.onPrimary }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -161,27 +161,27 @@ function YourGroups() {
   );
 }
 
-const st = StyleSheet.create({
-  title: { fontFamily: font.displayHeavy, fontSize: 36, color: '#FFFFFF' },
-  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(0,0,0,0.25)', maxWidth: 200 },
-  filterText: { fontFamily: font.bodySemi, fontSize: 13, color: '#FFFFFF' },
-  range: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.md, padding: 3 },
+const st = themed(() => StyleSheet.create({
+  title: { fontFamily: font.displayHeavy, fontSize: 36, color: fg() },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.22), backgroundColor: shade(0.25), maxWidth: 200 },
+  filterText: { fontFamily: font.bodySemi, fontSize: 13, color: fg() },
+  range: { flexDirection: 'row', backgroundColor: shade(0.3), borderRadius: radius.md, padding: 3 },
   rangeItem: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: radius.sm },
-  rangeText: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 1, color: 'rgba(255,255,255,0.6)' },
-  me: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, borderWidth: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
+  rangeText: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 1, color: fg(0.6) },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, borderWidth: 1, backgroundColor: shade(0.3) },
   meBig: { fontFamily: font.displayHeavy, fontSize: 30 },
-  meOf: { fontSize: 16, color: 'rgba(255,255,255,0.6)' },
-  meBody: { flex: 1, fontFamily: font.bodySemi, fontSize: 14, color: '#FFFFFF' },
-  empty: { alignItems: 'center', gap: 8, padding: space(6), borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.25)' },
-  emptyTitle: { fontFamily: font.displayHeavy, fontSize: 18, color: '#FFFFFF' },
-  emptyBody: { fontFamily: font.body, fontSize: 14, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
-  section: { fontFamily: font.displayHeavy, fontSize: 14, letterSpacing: 1.5, color: 'rgba(255,255,255,0.8)' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  meOf: { fontSize: 16, color: fg(0.6) },
+  meBody: { flex: 1, fontFamily: font.bodySemi, fontSize: 14, color: fg() },
+  empty: { alignItems: 'center', gap: 8, padding: space(6), borderRadius: radius.lg, backgroundColor: shade(0.25) },
+  emptyTitle: { fontFamily: font.displayHeavy, fontSize: 18, color: fg() },
+  emptyBody: { fontFamily: font.body, fontSize: 14, color: fg(0.75), textAlign: 'center' },
+  section: { fontFamily: font.displayHeavy, fontSize: 14, letterSpacing: 1.5, color: fg(0.8) },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, backgroundColor: shade(0.3), borderWidth: 1, borderColor: wash(0.08) },
   shield: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.goldSoft, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontFamily: font.bodySemi, fontSize: 15.5, color: '#FFFFFF' },
-  rowSub: { fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' },
+  rowTitle: { fontFamily: font.bodySemi, fontSize: 15.5, color: fg() },
+  rowSub: { fontFamily: font.body, fontSize: 12.5, color: fg(0.65) },
   badge: { backgroundColor: c.push, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeText: { fontFamily: font.mono, fontSize: 12, color: '#fff' },
   box: { backgroundColor: c.surface, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: 1, borderColor: c.border },
-  foot: { fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
-});
+  foot: { fontFamily: font.body, fontSize: 12.5, color: fg(0.6), textAlign: 'center' },
+}));

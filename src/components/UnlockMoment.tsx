@@ -80,7 +80,7 @@ function Reveal({ news, level, rows, streak, onClose }: {
   const sub = news.levelUp ? (tierUp ? `${level.title} · ${TIER_NAME[tier]} frame` : level.title) : news.occasion ? `Only for those who played ${news.occasion}` : 'Earned with a badge';
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => onClose()}>
-      <View style={{ flex: 1, backgroundColor: '#12061A', alignItems: 'center', justifyContent: 'center', padding: space(4) }}>
+      <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: space(4) }}>
         <ScrollView contentContainerStyle={{ alignItems: 'center', gap: space(4), paddingVertical: space(6) }} showsVerticalScrollIndicator={false}>
           <Animated.View style={{ alignItems: 'center', gap: space(1), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
             <Ionicons name={news.levelUp ? 'arrow-up-circle' : 'ribbon'} size={40} color={c.gold} />

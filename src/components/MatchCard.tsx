@@ -9,7 +9,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'r
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { c, font, radius } from '@/theme/tokens';
+import { c, font, radius, themed } from '@/theme/tokens';
 import type { Match, Prediction, Team } from '@/lib/types';
 import { livePoints, pointsFor, stateOf } from '@/lib/matchday';
 import { matchPoints } from '@/lib/progress';
@@ -218,7 +218,7 @@ function GoalBox({ value, open, focused, dirty, accent, label, onPress }: { valu
   return (
     <Pressable onPress={onPress} disabled={!open} accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? 'not set'}`} hitSlop={4}>
       <Animated.View style={[st.goalBox, value === null && open && st.goalEmpty, focused && { borderColor: accent, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.14)' }, !open && st.goalLocked, { transform: [{ scale: bump }] }]}>
-        <Text style={[st.goal, value === null && { color: 'rgba(255,255,255,0.4)' }, dirty && value !== null && { color: accent }]}>{value ?? '–'}</Text>
+        <Text style={[st.goal, value === null && { color: 'rgba(255,255,255,0.6)' }, dirty && value !== null && { color: accent }]}>{value ?? '–'}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -345,7 +345,7 @@ export function PointsBadge({ points, live }: { points: number; live?: boolean }
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   // no text selection on a drag, so a swipe always swipes
   card: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(14,6,22,0.78)', ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null) },
   cardStars: { backgroundColor: 'rgba(5,10,30,0.8)', borderColor: 'rgba(201,211,230,0.14)' },
@@ -386,4 +386,4 @@ const st = StyleSheet.create({
   numbersLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.8, textAlign: 'center' },
   num: { flex: 1, height: 38, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: font.mono, fontSize: 17, color: '#FFFFFF' },
-});
+}));
