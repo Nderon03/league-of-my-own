@@ -8,6 +8,7 @@ import { useComp } from '@/lib/compStore';
 import { rpc } from '@/lib/api';
 import { shareInvite } from '@/lib/invite';
 import { seasonAwards } from '@/lib/social';
+import { AwardsNightButton } from '@/components/AwardsNight';
 import { Avatar, Button, Card, Empty, ErrorText, Input, Label, LoadError, Loading, P, Pill, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
 import { CompSwitch } from '@/components/Stadium';
 import { LeagueTable } from '@/components/LeagueTable';
@@ -28,6 +29,8 @@ export default function GroupScreen() {
   const [range, setRange] = useState<Range>('season');
   const md = competition.data?.current_matchday ?? null;
   const board = useLeaderboard(comp, isGlobal ? null : id ?? null, range === 'matchday' ? md : null);
+  // the awards always follow the season table, whichever view of the table is showing
+  const seasonBoard = useLeaderboard(comp, isGlobal ? null : id ?? null, null);
 
   if (!isGlobal && group.isLoading) return <Loading />;
   if (!isGlobal && group.isError) return <LoadError error={group.error} onRetry={() => group.refetch()} />;
@@ -51,14 +54,18 @@ export default function GroupScreen() {
         <ErrorText error={board.error} />
       </View>
 
-      {!isGlobal && g && competition.data ? <Awards members={group.data!.members} comp={comp} season={competition.data.season} table={new Map(rows.map((r) => [r.user_id, r.points]))} /> : null}
+      {!isGlobal && g && competition.data ? <Awards groupId={g.id} groupName={g.name} settled={!!competition.data.season_settled_at} members={group.data!.members} comp={comp} season={competition.data.season} table={new Map((seasonBoard.data ?? []).map((r) => [r.user_id, r.points]))} /> : null}
       {!isGlobal && g ? <Members groupId={g.id} members={group.data!.members} /> : null}
     </Screen>
   );
 }
 
-/** The group's season so far, in awards (ties share). */
-function Awards({ members, comp, season, table }: { members: { user_id: string; profiles: { display_name: string } }[]; comp: 'PL' | 'CL'; season: number; table: Map<string, number> }) {
+const COMP_NAME = { PL: 'Premier League', CL: 'Champions League' } as const;
+const seasonLabel = (y: number) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+const AWARD_COLOR: Record<string, string> = { champion: c.gold, golden_boot: c.push, draws: c.cyan, sharp: c.good, gung_ho: c.primary, spoon: c.bronze };
+
+/** The group's season so far, in awards (ties share). Once the season is settled: awards night. */
+function Awards({ groupId, groupName, settled, members, comp, season, table }: { groupId: string; groupName: string; settled: boolean; members: { user_id: string; profiles: { display_name: string } }[]; comp: 'PL' | 'CL'; season: number; table: Map<string, number> }) {
   const ids = members.map((m) => m.user_id);
   const scored = useScoredFor(ids, comp, season);
   const awards = useMemo(() => (scored.data ? seasonAwards(new Map([...scored.data].filter(([, r]) => r.length > 0)), table) : []), [scored.data, table]);
@@ -66,7 +73,11 @@ function Awards({ members, comp, season, table }: { members: { user_id: string; 
   if (!awards.length) return null;
   return (
     <View style={{ gap: space(3) }}>
-      <SectionHeader title="Awards so far" />
+      <SectionHeader title={settled ? `${COMP_NAME[comp]} ${seasonLabel(season)} awards` : 'Awards so far'} />
+      {settled ? (
+        <AwardsNightButton storageKey={`awards-night:${groupId}:${comp}:${season}`} heading={`${COMP_NAME[comp]} ${seasonLabel(season)} awards`} group={groupName}
+          awards={awards.map((a) => ({ ...a, winners: a.winners.map(name), color: AWARD_COLOR[a.key] ?? c.gold }))} />
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
         {awards.map((a) => (
           <View key={a.key} style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: a.key === 'spoon' ? c.surface : c.goldSoft, borderRadius: radius.md, borderWidth: 1, borderColor: a.key === 'spoon' ? c.border : `${c.gold}66`, padding: space(3), gap: 4 }}>
