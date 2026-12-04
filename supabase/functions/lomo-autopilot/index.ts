@@ -88,17 +88,17 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
     // 2. teams and squads
     const teams = await cached(db, `/competitions/${id}/teams?season=${c.season}`, 12 * HOUR, now, force);
     if (teams?.teams?.length) {
-      const rows = teams.teams.map(teamRow);
+      const rows = uniq(teams.teams.map(teamRow));
       await must(db.from('teams').upsert(rows));
       await must(db.from('team_competitions').upsert(rows.map((t: Json) => ({ team_id: t.id, competition_id: id }))));
-      const players = teams.teams.flatMap(playerRows);
+      const players = uniq(teams.teams.flatMap(playerRows));
       for (let i = 0; i < players.length; i += 500) await must(db.from('players').upsert(players.slice(i, i + 500)));
       log.push(`${id}: ${rows.length} teams, ${players.length} players`);
     }
     // 3. matches
     const m = await fd(`/competitions/${id}/matches?season=${c.season}`);
     const matches: Json[] = m.matches ?? [];
-    const rows = matches.map((x) => matchRow(x, id, c.season));
+    const rows = uniq(matches.map((x) => matchRow(x, id, c.season)));
     // a club the teams list didn't have yet (a knockout newcomer): add it so the match can be stored
     const { data: known } = await db.from('teams').select('id');
     const have = new Set((known ?? []).map((t) => t.id));
@@ -135,6 +135,9 @@ async function settleSeason(db: Db, id: CompetitionId, matches: Json[], now: num
   await db.from('competitions').update({ season_settled_at: new Date(now).toISOString() }).eq('id', id);
   log.push(`${id}: season settled (${Object.keys(answers).join(', ')})${id === 'PL' ? ': confirm clean sheets and red cards in Admin' : ''}`);
 }
+
+/** The feed sometimes lists a player (or club) twice: one row per id, or the upsert fails. */
+const uniq = <T extends { id: number }>(rows: T[]): T[] => [...new Map(rows.map((r) => [r.id, r])).values()];
 
 async function must<T extends { error: { message: string } | null }>(p: PromiseLike<T>): Promise<T> {
   const r = await p;
