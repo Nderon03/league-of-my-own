@@ -5,7 +5,7 @@ describe('cosmetics', () => {
     const look = lookFor({ kit: 'diamond', crest: 'galaxy', card_art: 'trophy', card_pattern: 'starball', card_effect: 'fireworks', shirt_number: 7 }, 1);
     expect(look.kit.key).toBe(KITS[0].key);
     expect(look.design.key).toBe('plain');
-    expect(look.art.key).toBe('shirt');
+    expect(look.art.key).toBe('crest');
     expect(look.pattern.key).toBe(PATTERNS[0].key);
     expect(look.effect.key).toBe('none');
     expect(look.number).toBeNull();
@@ -38,5 +38,15 @@ describe('cosmetics', () => {
   });
   it('has unique keys everywhere', () => {
     for (const list of [KITS, DESIGNS, ARTS, PATTERNS, EFFECTS, TITLES]) expect(new Set(list.map((x) => x.key)).size).toBe(list.length);
+  });
+});
+
+describe('card art', () => {
+  it('opens crest, then shirt, then trophy, and old ball/boot picks fall back to the crest', () => {
+    expect(ARTS.map((a) => [a.key, a.unlock])).toEqual([['crest', 1], ['shirt', 2], ['trophy', 3]]);
+    expect(lookFor({ card_art: 'ball' }, 10).art.key).toBe('crest');
+    expect(lookFor({ card_art: 'boot' }, 10).art.key).toBe('crest');
+    expect(lookFor({ card_art: 'shirt' }, 1).art.key).toBe('crest');
+    expect(lookFor({ card_art: 'trophy' }, 3).art.key).toBe('trophy');
   });
 });

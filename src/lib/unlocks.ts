@@ -3,7 +3,7 @@
  * titles earned) with now. Pure; see __tests__/unlocks.test.ts.
  */
 import { occasion } from './occasions';
-import { ARTS, DESIGNS, EFFECTS, KITS, NUMBER_LEVEL, PATTERNS, TITLES, TROPHIES } from './cosmetics';
+import { ARTS, CRESTS, DESIGNS, EFFECTS, KITS, NUMBER_LEVEL, PATTERNS, TITLES, TROPHIES } from './cosmetics';
 
 /** the frame round your card: [level it arrives, name] (drawn by components/TierFrame) */
 export const FRAMES: [number, string][] = [[3, 'Bronze'], [5, 'Silver'], [7, 'Gold'], [9, 'Platinum'], [10, 'Diamond']];
@@ -13,7 +13,7 @@ export interface Snapshot {
   /** limited occasions played (lib/occasions); missing on older snapshots */
   occasions?: string[];
 }
-export interface Unlock { kind: 'kit' | 'design' | 'art' | 'pattern' | 'effect' | 'title' | 'number' | 'frame' | 'trophy'; key: string; name: string }
+export interface Unlock { kind: 'kit' | 'design' | 'art' | 'pattern' | 'effect' | 'title' | 'number' | 'frame' | 'trophy' | 'crest'; key: string; name: string }
 export interface UnlockNews {
   /** your level when you last looked */
   from: number;
@@ -35,6 +35,7 @@ export function unlockNews(before: Snapshot, now: Snapshot): UnlockNews | null {
     ...Object.entries(NUMBER_LEVEL).filter(([, at]) => at > before.level && at <= now.level).map(([n]) => ({ kind: 'number' as const, key: n, name: `The number ${n} shirt` })),
     ...FRAMES.filter(([at]) => at > before.level && at <= now.level).map(([at, name]) => ({ kind: 'frame' as const, key: String(at), name: `${name} frame` })),
     ...TROPHIES.filter((t) => t.from > 1 && t.from > before.level && t.from <= now.level).map((t) => ({ kind: 'trophy' as const, key: String(t.from), name: `${t.name} trophy` })),
+    ...CRESTS.filter((t) => t.from > 1 && t.from > before.level && t.from <= now.level).map((t) => ({ kind: 'crest' as const, key: String(t.from), name: `${t.name} crest` })),
     ...TITLES.filter((t) => now.titles.includes(t.key) && !before.titles.includes(t.key)).map((t) => ({ kind: 'title' as const, key: t.key, name: `“${t.name}” title` })),
   ];
   // limited items: from occasions you've just played (an old snapshot without any takes note first)

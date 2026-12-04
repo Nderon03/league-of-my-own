@@ -20,7 +20,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
 
 const KEY = (uid: string) => `unlock-snapshot:${uid}`;
-const ICON: Record<string, string> = { kit: 'color-palette', design: 'shirt', art: 'trophy', pattern: 'grid', effect: 'sparkles', title: 'ribbon', number: 'medal', frame: 'albums', trophy: 'trophy' };
+const ICON: Record<string, string> = { kit: 'color-palette', design: 'shirt', art: 'trophy', pattern: 'grid', effect: 'sparkles', title: 'ribbon', number: 'medal', frame: 'albums', trophy: 'trophy', crest: 'shield' };
 
 export function UnlockMoment() {
   const { profile, userId } = useAuth();

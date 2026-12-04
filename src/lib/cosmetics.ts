@@ -52,14 +52,23 @@ export const DESIGNS: Design[] = [
 ];
 
 /** What sits in the middle of the card. */
-export interface CardArt { key: 'shirt' | 'ball' | 'crest' | 'trophy' | 'boot'; name: string; unlock: number }
+export interface CardArt { key: 'crest' | 'shirt' | 'trophy'; name: string; unlock: number }
 export const ARTS: CardArt[] = [
-  { key: 'shirt', name: 'Shirt', unlock: 1 },
-  { key: 'ball', name: 'Match ball', unlock: 2 },
-  { key: 'crest', name: 'Crest', unlock: 3 },
-  { key: 'trophy', name: 'Trophy', unlock: 6 },
-  { key: 'boot', name: 'Boot', unlock: 8 },
+  { key: 'crest', name: 'Crest', unlock: 1 },
+  { key: 'shirt', name: 'Shirt', unlock: 2 },
+  { key: 'trophy', name: 'Trophy', unlock: 3 },
 ];
+
+/** Your crest grows with your level: a new badge shape every couple of levels, and a star for every level. */
+export const CRESTS: { from: number; name: string }[] = [
+  { from: 1, name: 'Heater' },
+  { from: 3, name: 'Iberian' },
+  { from: 5, name: 'Roundel' },
+  { from: 7, name: 'Crowned' },
+  { from: 9, name: 'Royal' },
+  { from: 10, name: 'Starburst' },
+];
+export const crestFor = (level: number) => [...CRESTS].reverse().find((t) => level >= t.from)!;
 
 /** The trophy you lift changes with your level: a new piece of silverware every couple of levels. */
 export const TROPHIES: { from: number; name: string }[] = [
@@ -198,6 +207,7 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
     ...Object.entries(NUMBER_LEVEL).filter(([, at]) => at > level).map(([n, at]) => ({ at, name: `the number ${n} shirt` })),
     ...([[3, 'Bronze'], [5, 'Silver'], [7, 'Gold'], [9, 'Platinum'], [10, 'Diamond']] as const).filter(([at]) => at > level).map(([at, n]) => ({ at, name: `the ${n} frame` })),
     ...TROPHIES.filter((t) => t.from > level).map((t) => ({ at: t.from, name: `${t.name} trophy` })),
+    ...CRESTS.filter((t) => t.from > level).map((t) => ({ at: t.from, name: `the ${t.name} crest` })),
   ];
   if (!items.length) return null;
   const at = Math.min(...items.map((i) => i.at));
