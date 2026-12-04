@@ -1,0 +1,11 @@
+project_id = "league-of-my-own"
+
+[auth]
+site_url = "http://localhost:8081"
+additional_redirect_urls = ["leagueofmyown://"]
+
+[auth.email]
+enable_signup = true
+
+[functions.lomo-autopilot]
+verify_jwt = false   # checks the caller itself (service-role key from the scheduler, or an admin)

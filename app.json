@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "League of My Own",
+    "slug": "league-of-my-own",
+    "scheme": "leagueofmyown",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#12061A",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.leagueofmyown.ios"
+    },
+    "android": {
+      "package": "app.leagueofmyown.android",
+      "permissions": ["android.permission.POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#12061A"
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "name": "League of My Own",
+      "themeColor": "#12061A",
+      "backgroundColor": "#12061A",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-sharing",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#12061A"
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false },
+    "icon": "./assets/icon.png"
+  }
+}

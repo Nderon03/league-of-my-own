@@ -1,0 +1,68 @@
+import { byDay, countdown, currentRoundIndex, isLive, isOpen, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
+import type { Match } from '../types';
+
+const H = 3_600_000;
+const base = Date.parse('2026-12-12T15:00:00Z');
+let id = 0;
+const m = (over: Partial<Match>): Match => ({
+  id: ++id, competition_id: 'PL', season: 2026, matchday: 1, stage: 'REGULAR_SEASON', kickoff: new Date(base).toISOString(), status: 'TIMED',
+  home_team_id: 1, away_team_id: 2, home_goals: null, away_goals: null, ...over,
+});
+
+describe('rounds', () => {
+  it('groups league matchdays by number and knockouts by stage', () => {
+    const rounds = roundsOf([
+      m({ matchday: 2 }), m({ matchday: 1 }), m({ matchday: 1 }),
+      m({ stage: 'LAST_16', matchday: 1, kickoff: '2027-03-01T20:00:00Z' }), m({ stage: 'LAST_16', matchday: 2, kickoff: '2027-03-08T20:00:00Z' }),
+      m({ stage: 'FINAL', matchday: null, kickoff: '2027-05-29T19:00:00Z' }),
+    ]);
+    expect(rounds.map((r) => r.label)).toEqual(['Matchday 1', 'Matchday 2', 'Round of 16', 'The Final']);
+    expect(rounds[2].matches).toHaveLength(2);
+  });
+  it('opens on the live round, else the next with something to play', () => {
+    const done = m({ matchday: 1, kickoff: new Date(base - 72 * H).toISOString(), status: 'FINISHED', home_goals: 1, away_goals: 0 });
+    const next = m({ matchday: 2, kickoff: new Date(base + 48 * H).toISOString() });
+    const rounds = roundsOf([done, next]);
+    expect(currentRoundIndex(rounds, base)).toBe(1);
+    const live = m({ matchday: 1, kickoff: new Date(base - H).toISOString(), status: 'IN_PLAY' });
+    expect(currentRoundIndex(roundsOf([live, next]), base)).toBe(0);
+    expect(currentRoundIndex(roundsOf([done]), base)).toBe(0);
+  });
+});
+
+describe('match state', () => {
+  it('is open before kick-off with both teams known', () => {
+    expect(isOpen(m({ kickoff: new Date(base + H).toISOString() }), base)).toBe(true);
+    expect(isOpen(m({ kickoff: new Date(base - 1).toISOString() }), base)).toBe(false);
+    expect(isOpen(m({ kickoff: new Date(base + H).toISOString(), away_team_id: null }), base)).toBe(false);
+  });
+  it('is live once kicked off until the result', () => {
+    expect(isLive(m({ kickoff: new Date(base - H).toISOString() }), base)).toBe(true);
+    expect(stateOf(m({ kickoff: new Date(base - H).toISOString(), status: 'FINISHED', home_goals: 2, away_goals: 2 }), base)).toBe('final');
+    expect(stateOf(m({ status: 'CANCELLED' }), base)).toBe('off');
+  });
+  it('scores only finished matches', () => {
+    const fin = m({ status: 'FINISHED', home_goals: 2, away_goals: 1 });
+    expect(pointsFor(fin, { home: 2, away: 1 })).toBe(5);
+    expect(pointsFor(fin, { home: 1, away: 0 })).toBe(3);
+    expect(pointsFor(fin, undefined)).toBeNull();
+    expect(pointsFor(m({}), { home: 1, away: 0 })).toBeNull();
+  });
+});
+
+describe('summary', () => {
+  it('counts predictions, points and what is still to do', () => {
+    const a = m({ matchday: 5, status: 'FINISHED', home_goals: 1, away_goals: 1, kickoff: new Date(base - 5 * H).toISOString() });
+    const b = m({ matchday: 5, kickoff: new Date(base + 2 * H).toISOString() });
+    const c = m({ matchday: 5, kickoff: new Date(base + 3 * H).toISOString() });
+    const preds = new Map([[a.id, { user_id: 'u', match_id: a.id, home: 1, away: 1, predicted_at: '' }], [b.id, { user_id: 'u', match_id: b.id, home: 0, away: 0, predicted_at: '' }]]);
+    const s = summarise(roundsOf([a, b, c])[0], preds, base);
+    expect(s).toMatchObject({ total: 3, open: 2, predicted: 2, openUnpredicted: 1, points: 5, exact: 1, results: 1, settled: 1, nextKickoff: base + 2 * H });
+  });
+  it('groups by day and counts down', () => {
+    expect(byDay([m({}), m({}), m({ kickoff: new Date(base + 30 * H).toISOString() })])).toHaveLength(2);
+    expect(countdown(26 * H + 5 * 60_000)).toBe('1d 2h');
+    expect(countdown(3 * H + 20 * 60_000)).toBe('3h 20m');
+    expect(countdown(30_000)).toBe('1m');
+  });
+});

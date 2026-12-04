@@ -1,0 +1,152 @@
+// LEAGUE OF MY OWN Autopilot: runs every 15 minutes (see supabase/cron.sql). Every step is safe to repeat.
+//
+//  1. Competitions: season dates and the current matchday               (every 6 hours)
+//  2. Teams:        clubs, colours and squads (for season predictions)   (every 12 hours)
+//  3. Matches:      every fixture, kick-off time and 90-minute result    (every run)
+//  4. Lock:         season predictions lock at the first kick-off on New Year's Day
+//  5. Season:       when the last match is played, the season predictions are settled from the
+//                   final table and the scorers list (clean sheets and red cards: an admin confirms)
+//  6. TOP BINS:     today's questions are picked (the bank is checked when it's built)
+//
+// POST {}                (service-role key: the scheduler)
+// POST { force: true }   (admin: refresh teams and competitions now, not on their timer)
+//
+// Needs the secret FOOTBALL_DATA_TOKEN (a free football-data.org key).
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
+
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, any, any>;
+// deno-lint-ignore no-explicit-any
+type Json = Record<string, any>;
+
+const url = Deno.env.get('SUPABASE_URL')!;
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const token = Deno.env.get('FOOTBALL_DATA_TOKEN') ?? '';
+/** this season's predictions lock on this day (at its first kick-off) */
+const LOCK_DAY: Record<number, string> = { 2026: '2027-01-01' };
+const HOUR = 3_600_000;
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const db = createClient(url, serviceKey, { auth: { persistSession: false }, db: { schema: 'lomo' } });
+  const auth = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const body = await req.json().catch(() => ({}));
+  if (!(await isServerKey(auth))) {
+    const { data: u } = await db.auth.getUser(auth);
+    const { data: p } = u.user ? await db.from('profiles').select('is_admin').eq('id', u.user.id).single() : { data: null };
+    if (!p?.is_admin) return json({ error: { code: 'forbidden', message: 'Admins only' } }, 403);
+  }
+  const log: string[] = [];
+  try {
+    if (!token) throw new Error('FOOTBALL_DATA_TOKEN is not set (Supabase → Edge Functions → Secrets)');
+    await run(db, Date.now(), log, !!body.force);
+    await db.from('autopilot_runs').insert({ ok: true, log });
+    return json({ ok: true, log });
+  } catch (e) {
+    log.push(`FAILED: ${String((e as Error).message ?? e)}`);
+    await db.from('autopilot_runs').insert({ ok: false, log });
+    return json({ ok: false, log }, 500);
+  }
+});
+
+/** football-data.org allows 10 requests a minute on the free plan: each run uses 2 to 8. */
+async function fd(path: string): Promise<Json> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(`${FOOTBALL_DATA}${path}`, { headers: { 'X-Auth-Token': token, Accept: 'application/json' } });
+    if (res.status === 429 && attempt === 0) { await new Promise((r) => setTimeout(r, 7000)); continue; }
+    if (!res.ok) throw new Error(`football-data ${res.status} for ${path}`);
+    return await res.json();
+  }
+  throw new Error(`football-data rate limit for ${path}`);
+}
+
+/** Fetch at most every `everyMs` (remembered in history_cache), unless forced. */
+async function cached(db: Db, path: string, everyMs: number, now: number, force: boolean): Promise<Json | null> {
+  const { data: hit } = await db.from('history_cache').select('body, fetched_at').eq('path', path).maybeSingle();
+  if (hit && !force && now - Date.parse(hit.fetched_at) < everyMs) return null;
+  const body = await fd(path);
+  await db.from('history_cache').upsert({ path, body: { at: new Date(now).toISOString() }, fetched_at: new Date(now).toISOString() });
+  return body;
+}
+
+async function run(db: Db, now: number, log: string[], force: boolean) {
+  const { data: comps } = await db.from('competitions').select('*');
+  const plKickoffs: string[] = [];
+  for (const c of comps ?? []) {
+    const id = c.id as CompetitionId;
+    if (!COMPETITIONS.includes(id)) continue;
+    // 1. competition
+    const info = await cached(db, `/competitions/${id}`, 6 * HOUR, now, force);
+    if (info?.currentSeason) {
+      await db.from('competitions').update({
+        starts_on: info.currentSeason.startDate, ends_on: info.currentSeason.endDate, current_matchday: info.currentSeason.currentMatchday ?? null,
+      }).eq('id', id);
+    }
+    // 2. teams and squads
+    const teams = await cached(db, `/competitions/${id}/teams?season=${c.season}`, 12 * HOUR, now, force);
+    if (teams?.teams?.length) {
+      const rows = teams.teams.map(teamRow);
+      await must(db.from('teams').upsert(rows));
+      await must(db.from('team_competitions').upsert(rows.map((t: Json) => ({ team_id: t.id, competition_id: id }))));
+      const players = teams.teams.flatMap(playerRows);
+      for (let i = 0; i < players.length; i += 500) await must(db.from('players').upsert(players.slice(i, i + 500)));
+      log.push(`${id}: ${rows.length} teams, ${players.length} players`);
+    }
+    // 3. matches
+    const m = await fd(`/competitions/${id}/matches?season=${c.season}`);
+    const matches: Json[] = m.matches ?? [];
+    const rows = matches.map((x) => matchRow(x, id, c.season));
+    // a club the teams list didn't have yet (a knockout newcomer): add it so the match can be stored
+    const { data: known } = await db.from('teams').select('id');
+    const have = new Set((known ?? []).map((t) => t.id));
+    const missing = new Map<number, Json>();
+    for (const x of matches) for (const t of [x.homeTeam, x.awayTeam]) if (t?.id && !have.has(t.id)) missing.set(t.id, t);
+    if (missing.size) await must(db.from('teams').upsert([...missing.values()].map(teamRow)));
+    for (let i = 0; i < rows.length; i += 500) await must(db.from('matches').upsert(rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date(now).toISOString() }))));
+    const done = rows.filter((r) => r.home_goals !== null).length;
+    log.push(`${id}: ${rows.length} matches (${done} played)`);
+    if (id === 'PL') plKickoffs.push(...rows.map((r) => r.kickoff));
+    // 5. the end of the season
+    if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
+  }
+  // 4. season predictions lock at the first Premier League kick-off on the lock day
+  for (const c of comps ?? []) {
+    const day = LOCK_DAY[c.season];
+    if (!day || !plKickoffs.length) continue;
+    const at = lockTime(plKickoffs, day, c.picks_lock_at, now);
+    if (Date.parse(at) !== Date.parse(c.picks_lock_at)) {
+      await db.from('competitions').update({ picks_lock_at: at }).eq('id', c.id);
+      log.push(`${c.id}: season predictions lock at ${at}`);
+    }
+  }
+  // 6. TOP BINS: today's questions
+  const { error } = await db.rpc('tb_ensure_day', { p_day: new Date(now).toISOString().slice(0, 10) });
+  if (error && !/does not exist/.test(error.message)) log.push(`TOP BINS: ${error.message}`);
+}
+
+async function settleSeason(db: Db, id: CompetitionId, matches: Json[], now: number, log: string[]) {
+  const scorers = (await fd(`/competitions/${id}/scorers?limit=100`)).scorers ?? [];
+  const answers = id === 'PL' ? plResults(await fd(`/competitions/${id}/standings`), scorers) : clResults(matches, scorers);
+  if (!Object.keys(answers).length) { log.push(`${id}: season over, waiting for the final table`); return; }
+  await must(db.from('season_results').upsert(Object.entries(answers).map(([category, a]) => ({ competition_id: id, category, answers: a }))));
+  await db.from('competitions').update({ season_settled_at: new Date(now).toISOString() }).eq('id', id);
+  log.push(`${id}: season settled (${Object.keys(answers).join(', ')})${id === 'PL' ? ': confirm clean sheets and red cards in Admin' : ''}`);
+}
+
+async function must<T extends { error: { message: string } | null }>(p: PromiseLike<T>): Promise<T> {
+  const r = await p;
+  if (r.error) throw new Error(r.error.message);
+  return r;
+}
+
+/** The scheduler's server key (legacy service_role or sb_secret_), confirmed with Supabase Auth. */
+async function isServerKey(t: string): Promise<boolean> {
+  if (!t) return false;
+  if (t === serviceKey) return true;
+  if (!t.startsWith('sb_secret_') && !t.startsWith('eyJ')) return false;
+  const res = await fetch(`${url}/auth/v1/admin/users?per_page=1`, { headers: { apikey: t, Authorization: `Bearer ${t}` } }).catch(() => null);
+  return !!res && res.ok;
+}

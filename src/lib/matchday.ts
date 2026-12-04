@@ -1,0 +1,125 @@
+/**
+ * Matchdays: grouping fixtures into rounds, working out which one is "now", whether a match is
+ * still open to predict, and how you did. Pure; see __tests__/matchday.test.ts.
+ */
+import type { Match, Prediction } from './types';
+import { matchPoints } from './progress';
+
+export interface Round { key: string; label: string; short: string; matchday: number | null; matches: Match[]; first: number; last: number }
+
+const STAGES: Record<string, [string, string]> = {
+  PLAYOFFS: ['Knockout play-offs', 'PO'],
+  LAST_16: ['Round of 16', 'R16'],
+  QUARTER_FINALS: ['Quarter-finals', 'QF'],
+  SEMI_FINALS: ['Semi-finals', 'SF'],
+  THIRD_PLACE: ['Third place', '3rd'],
+  FINAL: ['The Final', 'F'],
+};
+const STAGE_ORDER = ['REGULAR_SEASON', 'LEAGUE_STAGE', 'PLAYOFFS', 'LAST_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'THIRD_PLACE', 'FINAL'];
+
+/** League matchdays by number; knockout rounds by stage (both legs together). */
+export function roundsOf(matches: Match[]): Round[] {
+  const map = new Map<string, Match[]>();
+  for (const m of matches) {
+    const league = m.stage === 'REGULAR_SEASON' || m.stage === 'LEAGUE_STAGE';
+    const key = league ? `MD${m.matchday ?? 0}` : m.stage;
+    map.set(key, [...(map.get(key) ?? []), m]);
+  }
+  return [...map.entries()]
+    .map(([key, ms]) => {
+      const sorted = [...ms].sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff) || a.id - b.id);
+      const st = STAGES[key];
+      const md = key.startsWith('MD') ? Number(key.slice(2)) : null;
+      return {
+        key, matches: sorted, matchday: md,
+        label: st ? st[0] : `Matchday ${md}`, short: st ? st[1] : `MD${md}`,
+        first: Date.parse(sorted[0].kickoff), last: Date.parse(sorted[sorted.length - 1].kickoff),
+      };
+    })
+    .sort((a, b) => STAGE_ORDER.indexOf(a.matches[0].stage) - STAGE_ORDER.indexOf(b.matches[0].stage) || (a.matchday ?? 0) - (b.matchday ?? 0) || a.first - b.first);
+}
+
+const FULL_TIME_MS = 2.5 * 3_600_000;
+
+/**
+ * The round to open on: one with a match on now, else the next one with anything left to play,
+ * else the last. A round stays "now" until a few hours after its last kick-off, so you see the
+ * results come in.
+ */
+export function currentRoundIndex(rounds: Round[], now: number): number {
+  if (!rounds.length) return 0;
+  const live = rounds.findIndex((r) => r.matches.some((m) => isLive(m, now)));
+  if (live >= 0) return live;
+  const next = rounds.findIndex((r) => r.last + FULL_TIME_MS > now && r.matches.some((m) => !isFinished(m)));
+  if (next >= 0) return next;
+  const after = rounds.findIndex((r) => r.first > now);
+  return after >= 0 ? after : rounds.length - 1;
+}
+
+export const OPEN_STATUSES = ['SCHEDULED', 'TIMED', 'POSTPONED'];
+export const isFinished = (m: Match) => m.status === 'FINISHED' && m.home_goals !== null && m.away_goals !== null;
+/** You can still predict it: not kicked off, both teams known. */
+export const isOpen = (m: Match, now: number) =>
+  OPEN_STATUSES.includes(m.status) && Date.parse(m.kickoff) > now && m.home_team_id !== null && m.away_team_id !== null;
+/** On now (or kicked off and waiting for the result). */
+export const isLive = (m: Match, now: number) =>
+  ['IN_PLAY', 'PAUSED', 'LIVE'].includes(m.status) || (!isFinished(m) && Date.parse(m.kickoff) <= now && now - Date.parse(m.kickoff) < FULL_TIME_MS && !['POSTPONED', 'CANCELLED', 'SUSPENDED'].includes(m.status));
+
+export type MatchState = 'open' | 'live' | 'final' | 'locked' | 'off';
+export function stateOf(m: Match, now: number): MatchState {
+  if (isFinished(m)) return 'final';
+  if (['CANCELLED', 'AWARDED'].includes(m.status)) return 'off';
+  if (isOpen(m, now)) return 'open';
+  if (isLive(m, now)) return 'live';
+  return 'locked';
+}
+
+/** Your points for a match: null until it's final (or if you didn't predict it). */
+export const pointsFor = (m: Match, p: Pick<Prediction, 'home' | 'away'> | undefined) =>
+  p && isFinished(m) ? matchPoints(p.home, p.away, m.home_goals!, m.away_goals!) : null;
+
+export interface RoundSummary { total: number; open: number; predicted: number; openUnpredicted: number; points: number; exact: number; results: number; settled: number; nextKickoff: number | null }
+export function summarise(round: Round, preds: Map<number, Prediction>, now: number): RoundSummary {
+  const s: RoundSummary = { total: round.matches.length, open: 0, predicted: 0, openUnpredicted: 0, points: 0, exact: 0, results: 0, settled: 0, nextKickoff: null };
+  for (const m of round.matches) {
+    const p = preds.get(m.id);
+    if (p) s.predicted++;
+    if (isOpen(m, now)) {
+      s.open++;
+      if (!p) s.openUnpredicted++;
+      const k = Date.parse(m.kickoff);
+      if (s.nextKickoff === null || k < s.nextKickoff) s.nextKickoff = k;
+    }
+    const pts = pointsFor(m, p);
+    if (isFinished(m)) s.settled++;
+    if (pts !== null) {
+      s.points += pts;
+      if (pts === 5) s.exact++;
+      if (pts > 0) s.results++;
+    }
+  }
+  return s;
+}
+
+/** Matches grouped by local day, for the headers between cards ("Saturday 12 December"). */
+export function byDay(matches: Match[]): { day: string; matches: Match[] }[] {
+  const out: { day: string; matches: Match[] }[] = [];
+  for (const m of matches) {
+    const day = new Date(m.kickoff).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    const last = out[out.length - 1];
+    if (last?.day === day) last.matches.push(m);
+    else out.push({ day, matches: [m] });
+  }
+  return out;
+}
+
+/** "in 2d 4h", "in 3h 20m", "in 12m" */
+export function countdown(ms: number): string {
+  if (ms <= 0) return 'now';
+  const m = Math.floor(ms / 60_000);
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m % 60}m`;
+  return `${Math.max(1, m)}m`;
+}
