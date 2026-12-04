@@ -13,6 +13,7 @@ import { badgesFor } from '@/lib/badges';
 import { TITLES, lookFor, titleEarned } from '@/lib/cosmetics';
 import { showcaseChoice, unlockNews, type Snapshot, type UnlockNews } from '@/lib/unlocks';
 import { PlayerCard } from './PlayerCard';
+import { TIER_NAME, tierFor } from './TierFrame';
 import { Button, P } from './ui';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -69,8 +70,11 @@ function Reveal({ news, level, rows, streak, onClose }: {
   // your card, wearing the best of what's new
   const look = lookFor({ ...profile, ...showcaseChoice(news.items) }, level.level, badges);
   const cardW = Math.min(480, width - space(8));
+  // a new frame tier gets its own moment: the old frame breaks and the new one slams on
+  const was = tierFor(news.from), tier = tierFor(level.level, level.legendLaps);
+  const tierUp = news.levelUp && was !== tier ? was : undefined;
   const headline = news.levelUp ? `LEVEL ${level.level}` : 'NEW TITLE';
-  const sub = news.levelUp ? level.title : 'Earned with a badge';
+  const sub = news.levelUp ? (tierUp ? `${level.title} · ${TIER_NAME[tier]} frame` : level.title) : 'Earned with a badge';
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => onClose()}>
       <View style={{ flex: 1, backgroundColor: '#12061A', alignItems: 'center', justifyContent: 'center', padding: space(4) }}>
@@ -82,7 +86,7 @@ function Reveal({ news, level, rows, streak, onClose }: {
           </Animated.View>
 
           <Animated.View style={{ opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
-            <PlayerCard width={cardW} name={profile!.display_name} username={profile!.username} look={look} info={level} streak={streak} />
+            <PlayerCard width={cardW} name={profile!.display_name} username={profile!.username} look={look} info={level} streak={streak} tierUp={tierUp} />
           </Animated.View>
 
           <View style={{ width: cardW, gap: space(2) }}>

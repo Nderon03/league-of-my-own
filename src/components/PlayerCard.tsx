@@ -3,7 +3,7 @@
  * your shirt, crest or trophy, your squad number, your terrace chant, the club you support, your
  * level and the badges you chose — framed in your level's border.
  */
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,9 @@ import { Mark } from './Logo';
 import { CardEffect, CardPattern } from './CardFx';
 import { Art } from './Art';
 import { Morph } from './Morph';
-import { TierFrame, tierFor } from './TierFrame';
+import { TierFrame, tierFor, type Tier } from './TierFrame';
+import { TierUp } from './TierUp';
+import { Tilt } from './Tilt';
 import type { Look } from '@/lib/cosmetics';
 import { BORDER_COLOR, type LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
@@ -53,9 +55,11 @@ export interface PlayerCardProps {
   badges?: Badge[];
   favTeamName?: string | null;
   width: number;
+  /** play the tier-up: the frame of this (old) tier breaks and the card's own slams on */
+  tierUp?: Tier;
 }
 
-export function PlayerCard({ name, username, look, info, streak = 0, badges = [], favTeamName, width }: PlayerCardProps) {
+export function PlayerCard({ name, username, look, info, streak = 0, badges = [], favTeamName, width, tierUp }: PlayerCardProps) {
   const height = Math.round(width * 0.66);
   const light = LIGHT.has(look.kit.key);
   const ink = light ? '#120818' : '#FFFFFF';
@@ -64,12 +68,15 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
   const shadow = light ? { textShadowColor: 'rgba(255,255,255,0.55)', textShadowRadius: 6 } : { textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
   const pad = space(4);
   const tier = tierFor(info.level, info.legendLaps);
+  const [swapped, setSwapped] = useState(!tierUp);
+  const under = swapped ? tier : tierUp!;
   const artW = Math.round(height * 0.5);
   const nameRoom = width - pad * 2 - artW - space(3);
   const oneLine = Math.min(30, width * 0.075, nameRoom / (Math.max(4, name.length) * 0.62));
   const twoLines = oneLine < 17;
   const nameSize = twoLines ? Math.max(15, Math.min(22, (nameRoom * 2) / (name.length * 0.62))) : oneLine;
   return (
+    <Tilt width={width} height={height} radius={radius.xl} tier={tier}>
     <View
       accessible
       accessibilityLabel={`${name}'s player card. ${info.title}${look.number ? `, number ${look.number}` : ''}${look.tagline ? `. "${look.tagline}"` : ''}`}
@@ -78,7 +85,7 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
       <KitBackground look={look} width={width} height={height} />
       <CardPattern look={look} width={width} height={height} />
       <CardEffect look={look} width={width} height={height} />
-      <TierFrame tier={tier} layer="under" width={width} height={height} radius={radius.xl} />
+      <TierFrame tier={under} layer="under" width={width} height={height} radius={radius.xl} />
       {look.number ? (
         <Text style={{ position: 'absolute', right: space(3), bottom: -height * 0.12, fontFamily: font.displayHeavy, fontSize: height * 0.62, color: ink, opacity: 0.14 }}>{look.number}</Text>
       ) : null}
@@ -127,7 +134,9 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
           ) : null}
         </View>
       </View>
-      <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />
+      {tierUp ? null : <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />}
     </View>
+    {tierUp ? <TierUp from={tierUp} to={tier} width={width} height={height} radius={radius.xl} onSwap={() => setSwapped(true)} /> : null}
+    </Tilt>
   );
 }
