@@ -31,6 +31,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [tab, setTab] = useState<Tab>('art');
+  // a level you're previewing from a cabinet (your crest or trophy at that level), or null for yours
+  const [peek, setPeek] = useState<number | null>(null);
   const teams = useCompTeams('PL');
   const clTeams = useCompTeams('CL');
   const set = (patch: CardChoices) => setDraft((d) => ({ ...d, ...patch }));
@@ -39,7 +41,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const chosen: CardChoices = { ...draft, shirt_number: numberProblem ? null : n };
   // the preview shows exactly what you picked, locked or not
   // tried-on picks show as chosen; the metal and finish are your real level's
-  const look = { ...tryOnLook(chosen), level: info.level };
+  const look = { ...tryOnLook(chosen), level: peek ?? info.level };
+  const mine = { ...look, level: info.level };
   const earned = [...allBadges, ...occasions];
   const locked = lockedChoices(chosen, info.level, earned);
   const toSave = keepUnlocked({ ...chosen, tagline: draft.tagline?.trim() || null }, saved, info.level, earned);
@@ -67,15 +70,16 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
       <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         {width ? <PlayerCard width={width} name={name} username={username} look={look} info={info} streak={streak} badges={badges} favTeamName={fav?.short_name} /> : null}
       </View>
-      {locked.length ? (
+      {locked.length || peek ? (
         <View style={{ gap: space(2), backgroundColor: c.pushSoft, borderColor: c.push, borderWidth: 1, borderRadius: radius.md, padding: space(3) }}>
           <Row gap={2}>
             <Ionicons name="eye-outline" size={16} color={c.push} />
             <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1, color: c.push }}>TRYING IT ON</Text>
           </Row>
+          {peek ? <P style={{ fontSize: 13 }}>The {look.art.key === 'trophy' ? `${trophyFor(peek).name} trophy` : `${crestFor(peek).name} crest`} <Text style={{ color: c.muted }}>· {peek > info.level ? `unlocks at level ${peek}` : `from level ${peek}`}</Text></P> : null}
           {locked.map((l) => <P key={l.field} style={{ fontSize: 13 }}>{l.name} <Text style={{ color: c.muted }}>· {l.why.startsWith('level') ? 'unlocks at' : l.why.endsWith('badge') ? 'earned with a' : 'earned by'} {l.why}</Text></P>)}
           <Row gap={2} style={{ flexWrap: 'wrap' }}>
-            <Button small variant="secondary" icon="arrow-undo" title="Back to my look" onPress={() => { const back = keepUnlocked(chosen, saved, info.level, earned); setDraft(back); setNum(back.shirt_number ? String(back.shirt_number) : ''); }} />
+            <Button small variant="secondary" icon="arrow-undo" title="Back to my look" onPress={() => { const back = keepUnlocked(chosen, saved, info.level, earned); setPeek(null); setDraft(back); setNum(back.shirt_number ? String(back.shirt_number) : ''); }} />
           </Row>
           <P faint style={{ fontSize: 12 }}>Everyone else sees your card without these until you unlock them. Saving keeps your unlocked picks.</P>
         </View>
@@ -110,34 +114,36 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
               </Grid>
             </Section>
             {look.art.key === 'trophy' ? (
-              <Section title="Trophy cabinet" hint="Your trophy changes as you level up. Each one is its own piece of silverware.">
+              <Section title="Trophy cabinet" hint="Your trophy changes as you level up. Each one is its own piece of silverware. Tap one to see it on your card.">
                 <Grid cols={3}>
                   {TROPHIES.map((t) => {
                     const got = info.level >= t.from;
                     const now = trophyFor(info.level).from === t.from;
+                    const viewing = peek ? trophyFor(peek).from === t.from : now;
                     return (
-                      <View key={t.from} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: now ? 2 : 1, borderColor: now ? c.gold : c.border, backgroundColor: c.surfaceAlt, opacity: got ? 1 : 0.55 }}>
-                        <Trophy name={name} look={look} kind={t.from} size={64} />
+                      <Pressable key={t.from} onPress={() => setPeek(now ? null : t.from)} accessibilityRole="button" accessibilityLabel={`Preview ${t.name}`} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: viewing ? 2 : 1, borderColor: viewing ? (now ? c.gold : c.push) : c.border, backgroundColor: c.surfaceAlt, opacity: got || viewing ? 1 : 0.6 }}>
+                        <Trophy name={name} look={mine} kind={t.from} size={64} />
                         <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={1}>{t.name.replace(/^The /, '')}</Text>
-                        <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : c.faint }}>{now ? 'YOURS NOW' : got ? 'EARNED' : `LVL ${t.from}`}</Text>
-                      </View>
+                        <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : viewing ? c.push : c.faint }}>{now ? 'YOURS NOW' : viewing ? 'PREVIEWING' : got ? 'EARNED' : `LVL ${t.from}`}</Text>
+                      </Pressable>
                     );
                   })}
                 </Grid>
               </Section>
             ) : null}
             {look.art.key === 'crest' ? (
-              <Section title="Crest cabinet" hint="Your crest takes a grander shape every couple of levels, and wins a star for every level.">
+              <Section title="Crest cabinet" hint="Your crest takes a grander shape every couple of levels, and wins a star for every level. Tap one to see it on your card.">
                 <Grid cols={3}>
                   {CRESTS.map((t) => {
                     const got = info.level >= t.from;
                     const now = crestFor(info.level).from === t.from;
+                    const viewing = peek ? crestFor(peek).from === t.from : now;
                     return (
-                      <View key={t.from} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: now ? 2 : 1, borderColor: now ? c.gold : c.border, backgroundColor: c.surfaceAlt, opacity: got ? 1 : 0.55 }}>
-                        <Crest name={name} look={{ ...look, level: now ? info.level : t.from }} kind={t.from} size={64} />
+                      <Pressable key={t.from} onPress={() => setPeek(now ? null : t.from)} accessibilityRole="button" accessibilityLabel={`Preview ${t.name}`} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: viewing ? 2 : 1, borderColor: viewing ? (now ? c.gold : c.push) : c.border, backgroundColor: c.surfaceAlt, opacity: got || viewing ? 1 : 0.6 }}>
+                        <Crest name={name} look={{ ...mine, level: now ? info.level : t.from }} kind={t.from} size={64} />
                         <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={1}>{t.name}</Text>
-                        <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : c.faint }}>{now ? 'YOURS NOW' : got ? 'EARNED' : `LVL ${t.from}`}</Text>
-                      </View>
+                        <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : viewing ? c.push : c.faint }}>{now ? 'YOURS NOW' : viewing ? 'PREVIEWING' : got ? 'EARNED' : `LVL ${t.from}`}</Text>
+                      </Pressable>
                     );
                   })}
                 </Grid>
