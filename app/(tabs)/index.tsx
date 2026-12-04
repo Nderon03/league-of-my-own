@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
-import { useCompetition, useMatches, useMatesPicks, useMyGroupStanding, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams } from '@/lib/data';
+import { useCompetition, useMatches, useMatesPicks, useMyGroupStanding, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams, QUEUED } from '@/lib/data';
 import { useHint } from '@/lib/hints';
 import { byDay, countdown, currentRoundIndex, dueSoon, foldable, isOpen, pointsFor, roundsOf, startRoundIndex, summarise, type Round } from '@/lib/matchday';
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
@@ -116,14 +116,16 @@ export default function MatchdayScreen() {
   const save = async () => {
     setSaving(true); setSaveError(null); d.setEditing(null);
     const done: number[] = [];
+    let kept = 0;
     let failed: Error | null = null;
     for (const p of d.ready) {
-      try { await submit.mutateAsync(p); done.push(p.match); } catch (e) { failed = e as Error; }
+      // kept on this device till you're online
+      try { if ((await submit.mutateAsync(p)) === QUEUED) kept++; done.push(p.match); } catch (e) { failed = e as Error; }
     }
     d.drop(done);
     setSaving(false);
     if (failed) setSaveError(failed);
-    if (done.length) { setToast(`${done.length} submitted`); setTimeout(() => setToast(null), 1800); }
+    if (done.length) { setToast(kept ? `${kept} saved offline, sending when you're back` : `${done.length} submitted`); setTimeout(() => setToast(null), kept ? 2600 : 1800); }
   };
 
   const [refreshing, setRefreshing] = useState(false);

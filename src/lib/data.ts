@@ -7,6 +7,7 @@ import { levelFor, matchPoints, totalXp, XP_PER_EXACT, XP_PER_MATCH, XP_PER_POIN
 import { tierFor, type Tier } from '@/components/TierFrame';
 import { streakFor } from './social';
 import { useAuth } from '@/providers/AuthProvider';
+import { enqueue, isOffline, settle, useOutboxState } from './outbox';
 
 // ── Competitions, clubs and fixtures ──────────────────────────────────────────────────────────
 export function useCompetitions() {
@@ -86,6 +87,24 @@ export function useMatches(comp: CompId, season: number | undefined) {
 // ── Predictions ───────────────────────────────────────────────────────────────────────────────
 export function useMyPredictions(comp: CompId) {
   const { userId } = useAuth();
+  const query = useMyPredictionsFromServer(comp, userId);
+  // scores still waiting to send (offline) show as made
+  const { items } = useOutboxState();
+  const data = useMemo(() => {
+    const mine = items.filter((i) => i.user === userId && i.key.startsWith(`pred:${comp}:`));
+    if (!query.data || !mine.length) return query.data;
+    const next = new Map(query.data);
+    for (const i of mine) {
+      const match = Number(i.args.p_match);
+      if (i.fn === 'clear_prediction') next.delete(match);
+      else next.set(match, { user_id: userId!, match_id: match, home: Number(i.args.p_home), away: Number(i.args.p_away), predicted_at: new Date(i.at).toISOString() });
+    }
+    return next;
+  }, [query.data, items, userId, comp]);
+  return { ...query, data };
+}
+
+function useMyPredictionsFromServer(comp: CompId, userId: string | null) {
   return useQuery({
     queryKey: ['predictions', comp, userId],
     enabled: !!userId,
@@ -98,13 +117,41 @@ export function useMyPredictions(comp: CompId) {
   });
 }
 
+/** "Arsenal v Chelsea", from what's already loaded (for the offline banner). */
+function matchLabel(qc: ReturnType<typeof useQueryClient>, id: number): string {
+  const teams = qc.getQueryData<Map<number, Team>>(['teams']);
+  for (const [, list] of qc.getQueriesData<Match[]>({ queryKey: ['matches'] })) {
+    const m = list?.find((x) => x.id === id);
+    if (m) return `${teams?.get(m.home_team_id ?? -1)?.short_name ?? 'Home'} v ${teams?.get(m.away_team_id ?? -1)?.short_name ?? 'Away'}`;
+  }
+  return 'A match';
+}
+
+/** What a pick mutation gives back when it was kept on the device (offline). */
+export const QUEUED = { queued: true } as const;
+
+/** Send it; if you're offline, keep it on this device to send when you're back. */
+async function sendOrKeep(fn: string, args: Record<string, unknown>, key: string, user: string, label: string) {
+  try {
+    const r = await rpc(fn, args);
+    settle(key);
+    return r;
+  } catch (e) {
+    if (!isOffline(e)) throw e;
+    await enqueue({ key, user, fn, args, label });
+    return QUEUED;
+  }
+}
+
 /** A score shows straight away and stays; the server's answer replaces it a moment later. */
 export function useSubmitPrediction(comp: CompId) {
   const qc = useQueryClient();
   const { userId } = useAuth();
   const key = ['predictions', comp, userId];
   return useMutation({
-    mutationFn: (v: { match: number; home: number; away: number }) => rpc('submit_prediction', { p_match: v.match, p_home: v.home, p_away: v.away }),
+    // runs offline too: sendOrKeep keeps it on the device until you're back
+    networkMode: 'always',
+    mutationFn: (v: { match: number; home: number; away: number }) => sendOrKeep('submit_prediction', { p_match: v.match, p_home: v.home, p_away: v.away }, `pred:${comp}:${v.match}`, userId!, matchLabel(qc, v.match)),
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<Map<number, Prediction>>(key);
@@ -123,7 +170,9 @@ export function useClearPrediction(comp: CompId) {
   const { userId } = useAuth();
   const key = ['predictions', comp, userId];
   return useMutation({
-    mutationFn: (match: number) => rpc('clear_prediction', { p_match: match }),
+    // runs offline too: sendOrKeep keeps it on the device until you're back
+    networkMode: 'always',
+    mutationFn: (match: number) => sendOrKeep('clear_prediction', { p_match: match }, `pred:${comp}:${match}`, userId!, matchLabel(qc, match)),
     onMutate: async (match) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<Map<number, Prediction>>(key);
@@ -206,7 +255,9 @@ export function useSubmitSeasonPick(comp: CompId) {
   const { userId } = useAuth();
   const key = ['season-picks', comp, userId];
   return useMutation({
-    mutationFn: (v: { category: string; slot: number; choice: number }) => rpc('submit_season_pick', { p_competition: comp, p_category: v.category, p_slot: v.slot, p_choice: v.choice }),
+    // runs offline too: sendOrKeep keeps it on the device until you're back
+    networkMode: 'always',
+    mutationFn: (v: { category: string; slot: number; choice: number }) => sendOrKeep('submit_season_pick', { p_competition: comp, p_category: v.category, p_slot: v.slot, p_choice: v.choice }, `season:${comp}:${v.category}:${v.slot}`, userId!, 'A season prediction'),
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<SeasonPick[]>(key);
@@ -225,7 +276,9 @@ export function useClearSeasonPick(comp: CompId) {
   const { userId } = useAuth();
   const key = ['season-picks', comp, userId];
   return useMutation({
-    mutationFn: (v: { category: string; slot: number }) => rpc('clear_season_pick', { p_competition: comp, p_category: v.category, p_slot: v.slot }),
+    // runs offline too: sendOrKeep keeps it on the device until you're back
+    networkMode: 'always',
+    mutationFn: (v: { category: string; slot: number }) => sendOrKeep('clear_season_pick', { p_competition: comp, p_category: v.category, p_slot: v.slot }, `season:${comp}:${v.category}:${v.slot}`, userId!, 'A season prediction'),
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<SeasonPick[]>(key);
