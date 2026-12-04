@@ -7,7 +7,7 @@ import { levelFor, matchPoints, totalXp, XP_PER_EXACT, XP_PER_MATCH, XP_PER_POIN
 import { tierFor, type Tier } from '@/components/TierFrame';
 import { streakFor } from './social';
 import { useAuth } from '@/providers/AuthProvider';
-import { enqueue, isOffline, settle, useOutboxState } from './outbox';
+import { enqueue, flush, isOffline, settle, waiting, useOutboxState } from './outbox';
 
 // ── Competitions, clubs and fixtures ──────────────────────────────────────────────────────────
 export function useCompetitions() {
@@ -132,6 +132,12 @@ export const QUEUED = { queued: true } as const;
 
 /** Send it; if you're offline, keep it on this device to send when you're back. */
 async function sendOrKeep(fn: string, args: Record<string, unknown>, key: string, user: string, label: string) {
+  // something older is still waiting: go behind it, then send the lot in order
+  if (await waiting(user)) {
+    await enqueue({ key, user, fn, args, label });
+    await flush(user, (f, a) => rpc(f, a));
+    return (await waiting(user, key)) ? QUEUED : null;
+  }
   try {
     const r = await rpc(fn, args);
     settle(key);

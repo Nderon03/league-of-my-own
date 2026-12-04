@@ -43,6 +43,12 @@ export async function enqueue(item: Omit<OutboxItem, 'at'>) {
   await persist();
 }
 
+/** Is anything of theirs still waiting? (New picks then queue behind it, to keep the order.) */
+export async function waiting(user: string, key?: string): Promise<boolean> {
+  await load();
+  return items.some((i) => i.user === user && (!key || i.key === key));
+}
+
 /** A pick went straight through: anything older for it that's waiting is out of date. */
 export function settle(key: string) {
   if (!items.some((i) => i.key === key)) return;
