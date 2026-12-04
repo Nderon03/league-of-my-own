@@ -9,12 +9,15 @@
 //  5. Season:       when the last match is played, the season predictions are settled from the
 //                   final table and the scorers list (clean sheets and red cards: an admin confirms)
 //  6. TOP BINS:     today's questions are picked (the bank is checked when it's built)
+//  7. Remind:       an hour before kick-off, anyone playing that competition who still has a match
+//                   in that slot to score gets one nudge (never any results)
 //
 // POST {}                (service-role key: the scheduler)
 // POST { force: true }   (admin: refresh teams and competitions now, not on their timer)
 //
 // Needs the secret FOOTBALL_DATA_TOKEN (a free football-data.org key).
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
 import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -145,6 +148,52 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
   // 6. TOP BINS: today's questions
   const { error } = await db.rpc('tb_ensure_day', { p_day: new Date(now).toISOString().slice(0, 10) });
   if (error && !/does not exist/.test(error.message)) log.push(`TOP BINS: ${error.message}`);
+  // 7. reminders
+  await remind(db, comps ?? [], now, log);
+}
+
+async function remind(db: Db, comps: Json[], now: number, log: string[]) {
+  const { data: soon } = await db.from('matches').select('id, competition_id, kickoff, season')
+    .gt('kickoff', new Date(now).toISOString()).lte('kickoff', new Date(now + HOUR).toISOString());
+  if (!soon?.length) return;
+  const { data: people } = await db.from('profiles').select('id, push_token').not('push_token', 'is', null);
+  if (!people?.length) return;
+  const ids = people.map((p) => p.id);
+  const tokens = new Map(people.map((p) => [p.id, p.push_token as string]));
+  const [{ data: predicted }, players] = await Promise.all([
+    db.from('predictions').select('user_id, match_id').in('match_id', soon.map((m) => m.id)).in('user_id', ids),
+    // who has played each competition this season (at least one prediction)
+    Promise.all(comps.filter((c) => soon.some((m) => m.competition_id === c.id)).map(async (c) => {
+      const { data } = await db.from('predictions').select('user_id, matches!inner(competition_id, season)')
+        .in('user_id', ids).eq('matches.competition_id', c.id).eq('matches.season', c.season).range(0, 49999);
+      return [...new Set((data ?? []).map((r) => r.user_id as string))].map((user_id) => ({ user_id, competition_id: c.id as string }));
+    })).then((x) => x.flat()),
+  ]);
+  let sent = 0;
+  for (const n of reminderTargets(soon, predicted ?? [], players, now)) {
+    if (!(await once(db, `remind:${n.slot}:${n.user}`))) continue;
+    await push([tokens.get(n.user)!], reminderMessage(n.left, n.competition));
+    sent++;
+  }
+  if (sent) log.push(`Reminders: ${sent} sent`);
+}
+
+/** Record a notification; false if it's already gone out (so each is sent once). */
+async function once(db: Db, key: string): Promise<boolean> {
+  const { error } = await db.from('notification_log').insert({ key });
+  return !error;
+}
+
+/** Expo push, in batches of 100. Notifications never contain results. */
+async function push(tokens: string[], msg: { title: string; body: string }) {
+  const valid = [...new Set(tokens.filter((t) => t?.startsWith('ExponentPushToken')))];
+  for (let i = 0; i < valid.length; i += 100) {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(valid.slice(i, i + 100).map((to) => ({ to, sound: 'default', ...msg, data: { url: '/' } }))),
+    }).catch(() => {});
+  }
 }
 
 async function settleSeason(db: Db, id: CompetitionId, matches: Json[], now: number, log: string[]) {
