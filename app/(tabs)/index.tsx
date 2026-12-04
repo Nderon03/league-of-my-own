@@ -17,6 +17,7 @@ import { byDay, countdown, currentRoundIndex, dueSoon, foldable, isOpen, pointsF
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { UnlockMoment } from '@/components/UnlockMoment';
+import { WeekWin } from '@/components/WeekWin';
 import { Wordmark } from '@/components/Logo';
 import { LoadError } from '@/components/ui';
 import { useScoreDrafts } from '@/lib/drafts';
@@ -137,6 +138,7 @@ export default function MatchdayScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <UnlockMoment />
+      <WeekWin />
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(d.pending ? 28 : 16), paddingHorizontal: space(4), gap: space(3), maxWidth: 640, width: '100%', alignSelf: 'center' }}
