@@ -250,7 +250,7 @@ export function useScoredOf(userId: string | undefined) {
       return rows
         .filter((r) => r.matches.status === 'FINISHED' && r.matches.home_goals !== null && r.matches.away_goals !== null)
         .map((r): Scored => ({
-          match_id: r.match_id, competition_id: r.matches.competition_id, season: r.matches.season, matchday: r.matches.matchday, kickoff: r.matches.kickoff,
+          match_id: r.match_id, competition_id: r.matches.competition_id, season: r.matches.season, matchday: r.matches.matchday, kickoff: r.matches.kickoff, stage: r.matches.stage,
           ph: r.home, pa: r.away, h: r.matches.home_goals!, a: r.matches.away_goals!,
         }))
         .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
@@ -417,7 +417,7 @@ export function useScoredFor(userIds: string[], comp: CompId, season: number | u
       const out = new Map<string, Scored[]>(userIds.map((u) => [u, []]));
       for (const r of rows) {
         if (r.matches.home_goals === null || r.matches.away_goals === null) continue;
-        out.get(r.user_id)?.push({ match_id: r.match_id, competition_id: comp, season: r.matches.season, matchday: r.matches.matchday, kickoff: r.matches.kickoff, ph: r.home, pa: r.away, h: r.matches.home_goals, a: r.matches.away_goals });
+        out.get(r.user_id)?.push({ match_id: r.match_id, competition_id: comp, season: r.matches.season, matchday: r.matches.matchday, kickoff: r.matches.kickoff, stage: r.matches.stage, ph: r.home, pa: r.away, h: r.matches.home_goals, a: r.matches.away_goals });
       }
       return out;
     },

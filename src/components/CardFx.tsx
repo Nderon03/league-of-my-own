@@ -140,6 +140,44 @@ export function CardPattern({ look, width, height }: { look: Look; width: number
         </G>
       ) : null}
 
+      {k === 'boxing_day' ? (
+        <G>
+          {/* fairy lights strung across the top, holly in the corner, a little snow */}
+          {[0, 1].map((row) => {
+            const y0 = H * (0.06 + row * 0.13);
+            const sag = H * (0.16 + row * 0.05);
+            const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return { x: t * W, y: y0 + Math.sin(t * Math.PI) * sag }; });
+            return (
+              <G key={row}>
+                <Path d={`M0 ${y0} Q${W / 2} ${y0 + sag * 2} ${W} ${y0}`} stroke="#0B3A1E" strokeWidth={1.4} fill="none" opacity={0.7} />
+                {pts.slice(1, -1).map((p, i) => {
+                  const col = ['#FF3B3B', '#FFD24A', '#3BD16F', '#4AB3FF', '#FF7AD9'][(i + row * 2) % 5];
+                  return <G key={i}><Circle cx={p.x} cy={p.y + 3} r={6} fill={col} opacity={0.22} /><Circle cx={p.x} cy={p.y + 3} r={2.6} fill={col} /></G>;
+                })}
+              </G>
+            );
+          })}
+          <G transform={`translate(${W - 34} ${H - 30})`} opacity={0.85}>
+            <Path d="M0 0 C6 -10 14 -10 18 -2 C12 -4 8 2 10 8 C4 4 -2 6 0 0 Z" fill="#1E8A44" />
+            <Path d="M0 0 C-6 -10 -14 -10 -18 -2 C-12 -4 -8 2 -10 8 C-4 4 2 6 0 0 Z" fill="#176B35" />
+            <Circle cx={-3} cy={2} r={3.2} fill="#D7263D" /><Circle cx={3} cy={3} r={3.2} fill="#E23A4E" /><Circle cx={0} cy={-2} r={3.2} fill="#C81E33" />
+          </G>
+          {Array.from({ length: 26 }, (_, i) => <Circle key={`f${i}`} cx={rand(i, 91) * W} cy={H * 0.3 + rand(i, 92) * H * 0.7} r={0.8 + rand(i, 93) * 1.6} fill="#FFFFFF" opacity={0.35 + rand(i, 94) * 0.4} />)}
+        </G>
+      ) : null}
+      {k === 'final_night' ? (
+        <G>
+          {/* a clear night sky, two searchlights crossing, silver streamers coming down */}
+          <Rect x={0} y={0} width={W} height={H} fill="#020617" opacity={0.45} />
+          {Array.from({ length: 60 }, (_, i) => <Circle key={i} cx={rand(i, 101) * W} cy={rand(i, 102) * H * 0.8} r={0.5 + rand(i, 103) * 1.3} fill="#FFFFFF" opacity={0.3 + rand(i, 104) * 0.6} />)}
+          {[[0.15, 0.75], [0.85, 0.25]].map(([x0, x1], i) => <Polygon key={`l${i}`} points={`${W * x0 - 6},${H} ${W * x0 + 6},${H} ${W * x1 + W * 0.09},0 ${W * x1 - W * 0.09},0`} fill={`url(#beam${id})`} opacity={0.55} transform={`rotate(180 ${W / 2} ${H / 2})`} />)}
+          {Array.from({ length: 14 }, (_, i) => {
+            const x = rand(i, 111) * W, y = rand(i, 112) * H, r = rand(i, 113) * 60 - 30;
+            return <Rect key={`s${i}`} x={x} y={y} width={3} height={11} rx={1} fill={i % 3 ? '#E6ECF5' : '#F5C451'} opacity={0.75} transform={`rotate(${r} ${x} ${y})`} />;
+          })}
+          <Polygon points={starPts(W * 0.82, H * 0.2, 9)} fill="#FFFFFF" opacity={0.9} />
+        </G>
+      ) : null}
       {/* a soft vignette so text always reads */}
       <Rect x={0} y={H * 0.55} width={W} height={H * 0.45} fill={b} opacity={0.2} />
     </Svg>
@@ -199,12 +237,14 @@ function Drop({ i, width, height, reduced }: { i: number; width: number; height:
 
 const FIREWORK = ['#F5C451', '#FF2882', '#04F5FF', '#C77DFF', '#00FF85'];
 /** a firework: a ring of dots bursting out and fading */
-function Burst({ i, width, height }: { i: number; width: number; height: number }) {
+/** midnight on New Year's Day: gold and silver */
+const MIDNIGHT = ['#F5C451', '#FFFFFF', '#FFE08A', '#C6CFDC'];
+function Burst({ i, width, height, colors = FIREWORK }: { i: number; width: number; height: number; colors?: string[] }) {
   const t = useLoop(1400, i * 700 + rand(i, 81) * 600);
   const scale = t.interpolate({ inputRange: [0, 1], outputRange: [0.1, 1] });
   const opacity = t.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 0.8, 0] });
   const size = height * (0.45 + rand(i, 82) * 0.25);
-  const col = FIREWORK[i % FIREWORK.length];
+  const col = colors[i % colors.length];
   return (
     <Animated.View style={{ position: 'absolute', left: width * (0.15 + rand(i, 83) * 0.7) - size / 2, top: height * (0.1 + rand(i, 84) * 0.35) - size / 2, width: size, height: size, opacity, transform: [{ scale }] }}>
       {Array.from({ length: 12 }, (_, k) => {
@@ -291,7 +331,7 @@ function Tape({ i, width, height, colors }: { i: number; width: number; height: 
 export function CardEffect({ look, width, height }: { look: Look; width: number; height: number }) {
   const reduced = useReducedMotion();
   const k = look.effect.key;
-  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'snow' ? 26 : k === 'confetti' ? 26 : k === 'fireworks' ? 3 : k === 'flares' ? 9 : 0 }, (_, i) => i), [k]);
+  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'snow' ? 26 : k === 'confetti' ? 26 : k === 'fireworks' ? 3 : k === 'new_year' ? 5 : k === 'flares' ? 9 : 0 }, (_, i) => i), [k]);
   if (k === 'none') return null;
   const tape = [look.kit.accent, look.kit.colors[0], '#FFFFFF', c.gold];
   return (
@@ -304,6 +344,7 @@ export function CardEffect({ look, width, height }: { look: Look; width: number;
       {k === 'flares' && !reduced ? items.map((i) => <Flare key={i} i={i} width={width} height={height} color={look.kit.accent} />) : null}
       {k === 'confetti' && !reduced ? items.map((i) => <Tape key={i} i={i} width={width} height={height} colors={tape} />) : null}
       {k === 'fireworks' && !reduced ? items.map((i) => <Burst key={i} i={i} width={width} height={height} />) : null}
+      {k === 'new_year' && !reduced ? items.map((i) => <Burst key={i} i={i} width={width} height={height} colors={MIDNIGHT} />) : null}
     </View>
   );
 }

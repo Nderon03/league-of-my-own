@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCareer, useFriendAction, useFriendships, usePlayerProfile, useTeams } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { badgesFor } from '@/lib/badges';
+import { occasionsFor } from '@/lib/occasions';
 import { headToHead, matchPoints, matchdayKey } from '@/lib/progress';
 import { PlayerCard } from '@/components/PlayerCard';
 import { CareerTrack } from '@/components/Career';
@@ -49,7 +50,7 @@ export default function PlayerProfile() {
   // only badges they chose AND have really earned
   const shown = (d.showcase ?? []).map((k) => badges.find((b) => b.key === k)).filter((b): b is NonNullable<typeof b> => !!b && !!b.tier);
   // what everyone sees: their choices, with anything not yet unlocked shown as the default
-  const look = lookFor(d, info.level, badges);
+  const look = lookFor(d, info.level, [...badges, ...occasionsFor(theirs)]);
 
   return (
     <Screen>

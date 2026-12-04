@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
 import { Button, Card, Disclaimer, ErrorText, Input, Label, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { badgesFor } from '@/lib/badges';
+import { occasionsFor } from '@/lib/occasions';
 import { matchPoints } from '@/lib/progress';
 import { CareerTrack, LevelAvatar } from '@/components/Career';
 import { CardEditor } from '@/components/CardEditor';
@@ -34,6 +35,7 @@ export default function Me() {
     };
   }, [rows]);
   const badges = badgesFor(rows);
+  const occasions = occasionsFor(rows);
   const info = career.info;
   const streak = career.streak;
   const requests = friends.data?.incoming.length ?? 0;
@@ -58,7 +60,7 @@ export default function Me() {
   return (
     <Screen>
       <Row gap={3}>
-        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} look={lookFor(profile, info.level)} />
+        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} look={lookFor(profile, info.level, [...badges, ...occasions])} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 28, color: c.text }} numberOfLines={1}>{profile.display_name}</Text>
           <P muted>@{profile.username}</P>
@@ -72,7 +74,7 @@ export default function Me() {
 
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your player card" />
-        <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. Kits, art, backgrounds and animated effects unlock as you level up; titles come with badges.</P>
+        <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. Kits, art, backgrounds and animated effects unlock as you level up; titles come with badges. LIMITED ones only come on the day: Boxing Day, New Year’s Day, the first and last days of the Premier League season, and the Champions League final.</P>
         <CardEditor
           key={`${profile.kit}|${profile.crest}|${profile.shirt_number}|${profile.tagline}|${profile.fav_team}|${profile.card_art}|${profile.card_pattern}|${profile.card_effect}|${profile.card_title}`}
           name={profile.display_name}
@@ -81,6 +83,7 @@ export default function Me() {
           streak={streak.current}
           badges={showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier)}
           allBadges={badges}
+          occasions={occasions}
           saved={{ kit: profile.kit, crest: profile.crest, shirt_number: profile.shirt_number, tagline: profile.tagline, fav_team: profile.fav_team, card_art: profile.card_art ?? null, card_pattern: profile.card_pattern ?? null, card_effect: profile.card_effect ?? null, card_title: profile.card_title ?? null }}
           onSave={async (choices) => {
             await q(supabase.from('profiles').update(choices).eq('id', userId!));

@@ -17,6 +17,7 @@ import { CompBackdrop } from '@/components/Stadium';
 import { GoalShot, type ShotOutcome } from '@/components/Goal';
 import { useReducedMotion } from '@/components/CardFx';
 import { Disclaimer, ErrorText, LoadError } from '@/components/ui';
+import { peek } from '@/components/CardPeek';
 import { useMyGroups } from '@/lib/data';
 import { useAuth } from '@/providers/AuthProvider';
 import { DIFF_POINTS, shareText, useTBAnswer, useTBBoard, useTBKickoff, useTBMe, useTBToday, type Answer, type Shot, type Today } from '@/lib/topbins';
@@ -444,7 +445,7 @@ function Board() {
         {rows.length ? rows.slice(0, 25).map((r, i) => {
           const mine = r.user_id === userId;
           return (
-            <Pressable key={r.user_id} onPress={() => router.push(`/player/${r.user_id}`)} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${r.display_name}, ${r.points} points`} style={[st.row, i > 0 && { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }, mine && { backgroundColor: 'rgba(0,255,133,0.1)' }]}>
+            <Pressable key={r.user_id} onPress={() => peek(r.user_id)} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${r.display_name}, ${r.points} points`} style={[st.row, i > 0 && { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }, mine && { backgroundColor: 'rgba(0,255,133,0.1)' }]}>
               <Text style={[st.pos, i === 0 && { color: c.gold }]}>{i + 1}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={st.name} numberOfLines={1}>{r.display_name}{mine ? ' · you' : ''}</Text>

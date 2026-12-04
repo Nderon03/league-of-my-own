@@ -16,6 +16,7 @@ import { MatchCard, PointsBadge, sideColours } from '@/components/MatchCard';
 import { KitBadge } from '@/components/Art';
 import { lookFor } from '@/lib/cosmetics';
 import { Button, Card, ErrorText, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader } from '@/components/ui';
+import { peek } from '@/components/CardPeek';
 import { useScoreDrafts } from '@/lib/drafts';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Match } from '@/lib/types';
@@ -104,7 +105,7 @@ function Mates({ match }: { match: Match }) {
             const n = byId.get(p.user_id);
             const pts = done ? pointsFor(match, p) : null;
             return (
-              <Pressable key={p.user_id} onPress={() => router.push(`/player/${p.user_id}`)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: p.user_id === userId ? c.primarySoft : 'transparent' }}>
+              <Pressable key={p.user_id} onPress={() => peek(p.user_id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: p.user_id === userId ? c.primarySoft : 'transparent' }}>
                 {(() => { const lk = lookFor(n ?? null, 1); return <KitBadge kit={lk.kit} design={lk.design} name={n?.display_name ?? '?'} size={30} />; })()}
                 <P style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>{n?.display_name ?? '…'}{p.user_id === userId ? ' · you' : ''}</P>
                 <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: c.surfaceAlt }}>

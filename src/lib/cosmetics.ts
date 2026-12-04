@@ -6,10 +6,14 @@
  * predictions, like badges): pick something you haven't unlocked and everyone simply sees the
  * default. So it can't be faked through the API. Pure; see __tests__/cosmetics.test.ts.
  */
+import { OCCASIONS, occasion } from './occasions';
+
 export interface Kit {
   key: string; name: string; colors: [string, string]; accent: string; unlock: number;
   /** an animated kit: the colourways it slowly shifts through on your art and your card */
   cycle?: [string, string][];
+  /** limited: only for those who played on this occasion (lib/occasions) */
+  occasion?: string;
 }
 export interface Design { key: string; name: string; unlock: number }
 
@@ -28,6 +32,7 @@ export const KITS: Kit[] = [
   { key: 'gold', name: 'Golden Boot', colors: ['#F5C451', '#5C410A'], accent: '#14031C', unlock: 8 },
   { key: 'neon', name: 'Neon Nights', colors: ['#FF2882', '#2A0640'], accent: '#00FF85', unlock: 9 },
   { key: 'diamond', name: 'Diamond', colors: ['#DCF4FF', '#3A5A9A'], accent: '#FF2882', unlock: 10 },
+  { key: 'final_day', name: 'Final Day', colors: ['#00C46A', '#062A1A'], accent: '#FFFFFF', unlock: 1, occasion: 'occ_final_day', cycle: [['#00C46A', '#062A1A'], ['#F5C451', '#3A2606'], ['#E0234E', '#3A0612'], ['#6CB4EE', '#0A1E3A']] },
   { key: 'holo', name: 'Holo', colors: ['#7C3AED', '#1E1B4B'], accent: '#FFFFFF', unlock: 10, cycle: [['#7C3AED', '#1E1B4B'], ['#DB2777', '#3B0764'], ['#0891B2', '#172554'], ['#059669', '#2E1065'], ['#D97706', '#4C0519']] },
 ];
 
@@ -68,7 +73,7 @@ export const TROPHIES: { from: number; name: string }[] = [
 export const trophyFor = (level: number) => [...TROPHIES].reverse().find((t) => level >= t.from)!;
 
 /** The card's background. */
-export interface Pattern { key: string; name: string; unlock: number }
+export interface Pattern { key: string; name: string; unlock: number; occasion?: string }
 export const PATTERNS: Pattern[] = [
   { key: 'pitch', name: 'Mown pitch', unlock: 1 },
   { key: 'net', name: 'Goal net', unlock: 1 },
@@ -81,10 +86,12 @@ export const PATTERNS: Pattern[] = [
   { key: 'lights', name: 'Floodlights', unlock: 7 },
   { key: 'starball', name: 'Starball', unlock: 8 },
   { key: 'stadium', name: 'Stadium at night', unlock: 9 },
+  { key: 'boxing_day', name: 'Boxing Day', unlock: 1, occasion: 'occ_boxing_day' },
+  { key: 'final_night', name: 'Final Night', unlock: 1, occasion: 'occ_cl_final' },
 ];
 
 /** Something moving on the card. */
-export interface Effect { key: string; name: string; unlock: number }
+export interface Effect { key: string; name: string; unlock: number; occasion?: string }
 export const EFFECTS: Effect[] = [
   { key: 'none', name: 'None', unlock: 1 },
   { key: 'shimmer', name: 'Shine', unlock: 2 },
@@ -95,11 +102,12 @@ export const EFFECTS: Effect[] = [
   { key: 'confetti', name: 'Ticker tape', unlock: 8 },
   { key: 'fireworks', name: 'Fireworks', unlock: 9 },
   { key: 'holo', name: 'Holographic', unlock: 10 },
+  { key: 'new_year', name: 'Midnight', unlock: 1, occasion: 'occ_new_year' },
 ];
 
 /** A title under your name: earned with a badge tier (or a level), checked whenever the card is shown. */
 export type TierName = 'Bronze' | 'Silver' | 'Gold' | 'Hall of Fame';
-export interface Title { key: string; name: string; badge?: string; tier?: TierName; level?: number }
+export interface Title { key: string; name: string; badge?: string; tier?: TierName; level?: number; occasion?: string }
 export const TITLES: Title[] = [
   { key: 'top_bins', name: 'Top Bins', badge: 'sniper', tier: 'Bronze' },
   { key: 'on_fire', name: 'On Fire', badge: 'streak', tier: 'Bronze' },
@@ -110,10 +118,12 @@ export const TITLES: Title[] = [
   { key: 'the_oracle', name: 'The Oracle', badge: 'sniper', tier: 'Gold' },
   { key: 'unstoppable', name: 'Unstoppable', badge: 'streak', tier: 'Hall of Fame' },
   { key: 'legend', name: 'Club Legend', level: 10 },
+  { key: 'day_one', name: 'Day One', occasion: 'occ_opening_day' },
 ];
 const TIER_RANK: Record<TierName, number> = { Bronze: 1, Silver: 2, Gold: 3, 'Hall of Fame': 4 };
 
 export function titleEarned(t: Title, level: number, badges: { key: string; tier: string | null }[]): boolean {
+  if (t.occasion) return badges.some((b) => b.key === t.occasion);
   if (t.level !== undefined) return level >= t.level;
   const b = badges.find((x) => x.key === t.badge);
   return !!b?.tier && TIER_RANK[b.tier as TierName] >= TIER_RANK[t.tier!];
@@ -153,18 +163,25 @@ export function materialFor(level: number): Material {
 export const numberOk = (n: number | null | undefined, level: number) =>
   n != null && Number.isInteger(n) && n >= 1 && n <= 99 && level >= (NUMBER_LEVEL[n] ?? 1);
 
+type Earned = { key: string; tier: string | null }[];
+/** unlocked: reached its level, and (if it's limited) played on its occasion */
+export const has = (x: { unlock: number; occasion?: string }, level: number, earned: Earned) =>
+  x.unlock <= level && (!x.occasion || earned.some((b) => b.key === x.occasion));
+/** what opens it, for the lock label */
+export const opensWith = (x: { unlock: number; occasion?: string }) => (x.occasion ? occasion(x.occasion)?.how ?? 'a special occasion' : `level ${x.unlock}`);
+
 /** What everyone actually sees: the owner's choices, with anything not unlocked swapped for the default. */
 export function lookFor(choices: CardChoices | null | undefined, level: number, badges: { key: string; tier: string | null }[] = []): Look {
   const ch = choices ?? {};
   return {
-    kit: KITS.find((l) => l.key === ch.kit && l.unlock <= level) ?? KITS[0],
+    kit: KITS.find((l) => l.key === ch.kit && has(l, level, badges)) ?? KITS[0],
     design: DESIGNS.find((h) => h.key === ch.crest && h.unlock <= level) ?? DESIGNS[0],
     number: numberOk(ch.shirt_number, level) ? ch.shirt_number! : null,
     tagline: ch.tagline?.trim().slice(0, TAGLINE_MAX) || null,
     favTeam: ch.fav_team ?? null,
     art: ARTS.find((x) => x.key === ch.card_art && x.unlock <= level) ?? ARTS[0],
-    pattern: PATTERNS.find((x) => x.key === ch.card_pattern && x.unlock <= level) ?? PATTERNS[0],
-    effect: EFFECTS.find((x) => x.key === ch.card_effect && x.unlock <= level) ?? EFFECTS[0],
+    pattern: PATTERNS.find((x) => x.key === ch.card_pattern && has(x, level, badges)) ?? PATTERNS[0],
+    effect: EFFECTS.find((x) => x.key === ch.card_effect && has(x, level, badges)) ?? EFFECTS[0],
     title: TITLES.find((x) => x.key === ch.card_title && titleEarned(x, level, badges)) ?? null,
     level: Math.min(10, Math.max(1, level)),
   };
@@ -188,14 +205,14 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
 }
 
 // ── Try it on: preview anything, save only what you've unlocked ────────────────────────────
-const EVERY_BADGE = [...new Set(TITLES.map((t) => t.badge).filter(Boolean))].map((key) => ({ key: key!, tier: 'Hall of Fame' }));
+const EVERY_BADGE = [...new Set([...TITLES.map((t) => t.badge), ...OCCASIONS.map((o) => o.key)].filter(Boolean))].map((key) => ({ key: key!, tier: 'Hall of Fame' }));
 export const tryOnLook = (choices: CardChoices): Look => lookFor(choices, 99, EVERY_BADGE);
 
 export function lockedChoices(choices: CardChoices, level: number, badges: { key: string; tier: string | null }[]): { field: keyof CardChoices; name: string; why: string }[] {
   const out: { field: keyof CardChoices; name: string; why: string }[] = [];
-  const lvl = <T extends { key: string; name: string; unlock: number }>(field: keyof CardChoices, list: T[], kind: string) => {
+  const lvl = <T extends { key: string; name: string; unlock: number; occasion?: string }>(field: keyof CardChoices, list: T[], kind: string) => {
     const x = list.find((i) => i.key === choices[field]);
-    if (x && x.unlock > level) out.push({ field, name: `${x.name} ${kind}`, why: `level ${x.unlock}` });
+    if (x && !has(x, level, badges)) out.push({ field, name: `${x.name} ${kind}`, why: opensWith(x) });
   };
   lvl('kit', KITS, 'kit');
   lvl('crest', DESIGNS, 'design');
@@ -205,7 +222,7 @@ export function lockedChoices(choices: CardChoices, level: number, badges: { key
   const n = choices.shirt_number;
   if (n != null && NUMBER_LEVEL[n] && level < NUMBER_LEVEL[n]) out.push({ field: 'shirt_number', name: `The number ${n} shirt`, why: `level ${NUMBER_LEVEL[n]}` });
   const t = TITLES.find((x) => x.key === choices.card_title);
-  if (t && !titleEarned(t, level, badges)) out.push({ field: 'card_title', name: `“${t.name}” title`, why: t.level ? `level ${t.level}` : `${t.tier} ${t.badge?.replace(/_/g, ' ')} badge` });
+  if (t && !titleEarned(t, level, badges)) out.push({ field: 'card_title', name: `“${t.name}” title`, why: t.occasion ? occasion(t.occasion)?.how ?? '' : t.level ? `level ${t.level}` : `${t.tier} ${t.badge?.replace(/_/g, ' ')} badge` });
   return out;
 }
 

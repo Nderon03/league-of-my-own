@@ -5,12 +5,12 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { TableRow } from '@/lib/types';
 import { useNames } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { KitBadge } from './Art';
+import { peek } from './CardPeek';
 import { c, font, radius } from '@/theme/tokens';
 
 export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: TableRow[]; me: string | null; accent?: string; compact?: boolean }) {
@@ -37,7 +37,7 @@ export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: T
         const look = looks.get(r.user_id) ?? lookFor(null, 1);
         const zone = zones && i < 4 ? '#3D8BFF' : zones && i >= rows.length - 3 ? '#FF4A3D' : 'transparent';
         return (
-          <Pressable key={r.user_id} onPress={() => router.push(`/player/${r.user_id}`)} accessibilityRole="button" accessibilityLabel={`${pos}. ${r.display_name}, ${r.points} points`}
+          <Pressable key={r.user_id} onPress={() => peek(r.user_id)} accessibilityRole="button" accessibilityLabel={`${pos}. ${r.display_name}, ${r.points} points`}
             style={({ pressed }) => [st.row, mine && { backgroundColor: `${accent}22` }, pressed && { opacity: 0.8 }]}>
             <View style={[st.zone, { backgroundColor: zone }]} />
             <Text style={[st.pos, pos === 1 && { color: c.gold }]}>{pos}</Text>

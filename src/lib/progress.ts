@@ -8,6 +8,8 @@
 /** One settled prediction: what you said (ph–pa) and what happened (h–a) after 90 minutes. */
 export interface Scored {
   match_id: number; competition_id: string; season: number; matchday: number | null; kickoff: string;
+  /** e.g. 'FINAL' (for limited cosmetics) */
+  stage?: string;
   ph: number; pa: number; h: number; a: number;
 }
 
