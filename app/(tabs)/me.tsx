@@ -12,6 +12,7 @@ import { occasionsFor } from '@/lib/occasions';
 import { matchPoints } from '@/lib/progress';
 import { CareerTrack, LevelAvatar } from '@/components/Career';
 import { CardEditor } from '@/components/CardEditor';
+import { RecapButton } from '@/components/RecapButton';
 import { lookFor } from '@/lib/cosmetics';
 import { Pressable } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
@@ -71,6 +72,8 @@ export default function Me() {
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/player/${userId}`)} />
       </Card>
+
+      <RecapButton />
 
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your player card" />
