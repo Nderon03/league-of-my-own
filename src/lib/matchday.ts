@@ -123,3 +123,12 @@ export function countdown(ms: number): string {
   if (h > 0) return `${h}h ${m % 60}m`;
   return `${Math.max(1, m)}m`;
 }
+
+/** Games you haven't called that kick off soon (default: within 3 hours): the first kick-off and how many. */
+export function dueSoon(round: Round, preds: Map<number, Pick<Prediction, 'home' | 'away'>>, now: number, within = 3 * 3_600_000): { count: number; first: number } | null {
+  const due = round.matches.filter((m) => isOpen(m, now) && !preds.has(m.id) && Date.parse(m.kickoff) - now <= within).map((m) => Date.parse(m.kickoff));
+  return due.length ? { count: due.length, first: Math.min(...due) } : null;
+}
+
+/** A day is folded away once every game on it is over, unless the whole round is (then show it all). */
+export const foldable = (day: Match[], round: Match[]) => day.every(isFinished) && !round.every(isFinished);

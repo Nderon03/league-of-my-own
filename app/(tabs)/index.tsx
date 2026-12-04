@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
 import { useCompetition, useMatches, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams } from '@/lib/data';
-import { byDay, countdown, currentRoundIndex, roundsOf, summarise, type Round } from '@/lib/matchday';
+import { byDay, countdown, currentRoundIndex, dueSoon, foldable, pointsFor, roundsOf, summarise, type Round } from '@/lib/matchday';
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { Wordmark } from '@/components/Logo';
@@ -34,6 +34,15 @@ export default function MatchdayScreen() {
   const submit = useSubmitPrediction(comp);
   const rounds = useMemo(() => roundsOf(matches.data ?? []), [matches.data]);
   const d = useScoreDrafts(preds.data);
+  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
+
+  // closing or reloading the page with scores not saved: ask first
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !d.pending || typeof window === 'undefined') return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [d.pending]);
 
   // which round you're on, per competition (switching back keeps your place)
   const [picked, setPicked] = useState<Record<string, number>>({});
@@ -118,7 +127,19 @@ export default function MatchdayScreen() {
             <Animated.View {...swipe.panHandlers} style={{ gap: space(3), transform: [{ translateX: slide }] }}>
               <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} />
               <SeasonNudge comp={comp} now={now} />
-              {byDay(round.matches).map((day) => (
+              {byDay(round.matches).map((day) => {
+                const fold = foldable(day.matches, round.matches) && !unfolded[day.day];
+                if (fold) {
+                  const pts = day.matches.reduce((n, m) => n + (pointsFor(m, preds.data?.get(m.id)) ?? 0), 0);
+                  return (
+                    <Pressable key={day.day} onPress={() => setUnfolded((u) => ({ ...u, [day.day]: true }))} accessibilityRole="button" style={st.folded}>
+                      <Text style={st.day}>{day.day.toUpperCase()}</Text>
+                      <Text style={st.foldedInfo}>{day.matches.length} played · {pts} pts</Text>
+                      <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.6)" />
+                    </Pressable>
+                  );
+                }
+                return (
                 <View key={day.day} style={{ gap: space(2) }}>
                   <Text style={st.day}>{day.day.toUpperCase()}</Text>
                   {day.matches.map((m) => (
@@ -139,7 +160,8 @@ export default function MatchdayScreen() {
                     />
                   ))}
                 </View>
-              ))}
+                );
+              })}
               <PointsKey />
             </Animated.View>
           </>
@@ -227,6 +249,7 @@ function RoundPicker({ rounds, index, onPick, accent, current }: { rounds: Round
 
 function Summary({ round, preds, now, accent }: { round: Round; preds: Map<number, import('@/lib/types').Prediction>; now: number; accent: string }) {
   const s = summarise(round, preds, now);
+  const soon = dueSoon(round, preds, now);
   const pct = s.total ? s.predicted / s.total : 0;
   const bar = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -258,7 +281,12 @@ function Summary({ round, preds, now, accent }: { round: Round; preds: Map<numbe
       <View style={st.track}>
         <Animated.View style={[st.fill, { backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
       </View>
-      {s.openUnpredicted > 0 ? (
+      {soon ? (
+        <View style={st.soon}>
+          <Ionicons name="alarm" size={16} color="#FFFFFF" />
+          <Text style={st.soonText}>{soon.count === 1 ? '1 game' : `${soon.count} games`} not called · kick-off in {countdown(soon.first - now)}</Text>
+        </View>
+      ) : s.openUnpredicted > 0 ? (
         <Text style={st.sumNote}>{s.openUnpredicted} still to call. Tap a score to start.</Text>
       ) : s.open > 0 ? (
         <Text style={st.sumNote}>All in. You can change any score until its kick-off.</Text>
@@ -278,13 +306,10 @@ function SeasonNudge({ comp, now }: { comp: 'PL' | 'CL'; now: number }) {
   const made = picks.data?.length ?? 0;
   if (made >= slots) return null;
   return (
-    <Pressable onPress={() => router.push('/season')} style={st.nudge} accessibilityRole="button">
-      <Ionicons name="trophy" size={20} color={c.gold} />
-      <View style={{ flex: 1 }}>
-        <Text style={st.nudgeTitle}>Season predictions lock in {countdown(lock - now)}</Text>
-        <Text style={st.nudgeBody}>{made} of {slots} made: {comp === 'PL' ? 'champions, top four, the drop, golden boot…' : 'winners, finalists, top scorer, assists'}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+    <Pressable onPress={() => router.push('/season')} style={st.nudge} accessibilityRole="button" accessibilityLabel={`Season predictions: ${made} of ${slots} made, lock in ${countdown(lock - now)}`}>
+      <Ionicons name="trophy" size={15} color={c.gold} />
+      <Text style={st.nudgeTitle} numberOfLines={1}>Season predictions <Text style={{ color: c.gold }}>{made}/{slots}</Text> · lock in {countdown(lock - now)}</Text>
+      <Ionicons name="chevron-forward" size={15} color="rgba(255,255,255,0.7)" />
     </Pressable>
   );
 }
@@ -315,8 +340,12 @@ const st = StyleSheet.create({
   sumNote: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: space(3), borderRadius: radius.lg, backgroundColor: 'rgba(245,196,81,0.14)', borderWidth: 1, borderColor: 'rgba(245,196,81,0.45)' },
-  nudgeTitle: { fontFamily: font.bodySemi, fontSize: 15, color: '#FFFFFF' },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: space(3), paddingVertical: 10, borderRadius: radius.pill, backgroundColor: 'rgba(245,196,81,0.1)', borderWidth: 1, borderColor: 'rgba(245,196,81,0.3)' },
+  nudgeTitle: { flex: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: '#FFFFFF' },
+  folded: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.22)' },
+  foldedInfo: { flex: 1, textAlign: 'right', fontFamily: font.body, fontSize: 12.5, color: 'rgba(255,255,255,0.6)' },
+  soon: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.push, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
+  soonText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: '#FFFFFF' },
   nudgeBody: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   saveWrap: { position: 'absolute', left: 0, right: 0, bottom: space(3), alignItems: 'center', paddingHorizontal: space(3) },
   saveBar: { width: '100%', maxWidth: 608, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 16, borderRadius: radius.lg, backgroundColor: 'rgba(12,6,18,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },

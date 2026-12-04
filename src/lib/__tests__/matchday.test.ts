@@ -66,3 +66,19 @@ describe('summary', () => {
     expect(countdown(30_000)).toBe('1m');
   });
 });
+
+describe('due soon and folding', () => {
+  const { dueSoon, foldable } = require('../matchday');
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const mk = (id: number, kickoff: string, status = 'TIMED', hg: number | null = null) => ({ id, kickoff, status, home_team_id: 1, away_team_id: 2, home_goals: hg, away_goals: hg, competition_id: 'PL', season: 2026, matchday: 14, stage: 'REGULAR_SEASON' });
+  const round = { key: 'x', label: 'x', short: 'x', matches: [mk(1, '2026-12-05T12:30:00Z'), mk(2, '2026-12-05T15:00:00Z'), mk(3, '2026-12-04T20:00:00Z', 'FINISHED', 1)] };
+  test('counts uncalled games within 3 hours', () => {
+    expect(dueSoon(round, new Map(), now)).toEqual({ count: 1, first: Date.parse('2026-12-05T12:30:00Z') });
+    expect(dueSoon(round, new Map([[1, { home: 1, away: 0 }]]), now)).toBeNull();
+  });
+  test('a finished day folds, unless the whole round is finished', () => {
+    expect(foldable([round.matches[2]], round.matches)).toBe(true);
+    expect(foldable([round.matches[0]], round.matches)).toBe(false);
+    expect(foldable([round.matches[2]], [round.matches[2]])).toBe(false);
+  });
+});
