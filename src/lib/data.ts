@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { q, rpc } from './api';
 import type { CompId, Competition, Group, Match, PickCategory, Player, Prediction, Profile, SeasonPick, SeasonResult, TableRow, Team } from './types';
-import { levelFor, totalXp, type Scored } from './progress';
+import { levelFor, matchPoints, totalXp, XP_PER_EXACT, XP_PER_MATCH, XP_PER_POINT, type Scored } from './progress';
+import { tierFor, type Tier } from '@/components/TierFrame';
 import { streakFor } from './social';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -472,4 +473,28 @@ export function useMyGroupStanding(comp: CompId) {
     const second = rows.find((r) => r.user_id !== userId)?.points ?? me.points;
     return { state: 'ok' as const, group, rank, size: rows.length, behind: top - me.points, clear: rank === 1 ? me.points - second : 0 };
   }, [groups.isLoading, group, board.data, userId]);
+}
+
+/** Each person's card tier (from their XP), for the rings round badges in tables and lists. */
+export function useTiers(ids: string[]) {
+  const key = [...new Set(ids)].sort().join(',');
+  const q2 = useQuery({
+    queryKey: ['tiers-of', key],
+    enabled: ids.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const rows = await q<{ user_id: string; home: number; away: number; matches: { home_goals: number | null; away_goals: number | null } }[]>(
+        supabase.from('predictions').select('user_id, home, away, matches!inner(home_goals, away_goals, status)').in('user_id', key.split(',')).eq('matches.status', 'FINISHED').range(0, 49999),
+      );
+      const xp = new Map<string, number>();
+      for (const r of rows) {
+        const { home_goals: h, away_goals: a } = r.matches;
+        if (h === null || a === null) continue;
+        const p = matchPoints(r.home, r.away, h, a);
+        xp.set(r.user_id, (xp.get(r.user_id) ?? 0) + XP_PER_MATCH + XP_PER_POINT * p + (p === 5 ? XP_PER_EXACT : 0));
+      }
+      return new Map([...xp].map(([u, x]) => { const l = levelFor(x); return [u, tierFor(l.level, l.legendLaps)] as const; }));
+    },
+  });
+  return q2.data ?? new Map<string, Tier>();
 }

@@ -9,11 +9,12 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
-import { useFriendships, useGroupMates, useMatchPredictions, useMyPredictions, useNames, usePredictionSplit, useSubmitPrediction, useTeams } from '@/lib/data';
+import { useFriendships, useGroupMates, useMatchPredictions, useMyPredictions, useNames, usePredictionSplit, useSubmitPrediction, useTeams, useTiers } from '@/lib/data';
 import { isFinished, pointsFor, stateOf } from '@/lib/matchday';
 import { useNow, when } from '@/lib/format';
 import { MatchCard, PointsBadge, sideColours } from '@/components/MatchCard';
 import { KitBadge } from '@/components/Art';
+import { TierRing } from '@/components/TierRing';
 import { lookFor } from '@/lib/cosmetics';
 import { Button, Card, ErrorText, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader } from '@/components/ui';
 import { peek } from '@/components/CardPeek';
@@ -94,6 +95,7 @@ function Mates({ match }: { match: Match }) {
   const rows = (preds.data ?? []).filter((p) => circle.has(p.user_id));
   const names = useNames(rows.map((r) => r.user_id));
   const byId = new Map((names.data ?? []).map((n) => [n.id, n]));
+  const tiers = useTiers(rows.map((r) => r.user_id));
   const done = isFinished(match);
   const sorted = [...rows].sort((a, b) => (done ? (pointsFor(match, b) ?? 0) - (pointsFor(match, a) ?? 0) : 0) || (a.user_id === userId ? -1 : b.user_id === userId ? 1 : 0));
   return (
@@ -106,7 +108,7 @@ function Mates({ match }: { match: Match }) {
             const pts = done ? pointsFor(match, p) : null;
             return (
               <Pressable key={p.user_id} onPress={() => peek(p.user_id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: p.user_id === userId ? c.primarySoft : 'transparent' }}>
-                {(() => { const lk = lookFor(n ?? null, 1); return <KitBadge kit={lk.kit} design={lk.design} name={n?.display_name ?? '?'} size={30} />; })()}
+                {(() => { const lk = lookFor(n ?? null, 1); return <TierRing tier={tiers.get(p.user_id)} size={30}><KitBadge kit={lk.kit} design={lk.design} name={n?.display_name ?? '?'} size={30} /></TierRing>; })()}
                 <P style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>{n?.display_name ?? '…'}{p.user_id === userId ? ' · you' : ''}</P>
                 <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: c.surfaceAlt }}>
                   <Text style={{ fontFamily: font.mono, fontSize: 16, color: c.text }}>{p.home}–{p.away}</Text>

@@ -10,6 +10,8 @@ import { useCareer, useFindPeople, useFriendAction, useFriendships, useLeaderboa
 import { useComp } from '@/lib/compStore';
 import { LeagueTable } from '@/components/LeagueTable';
 import { KitBadge } from '@/components/Art';
+import { TierRing } from '@/components/TierRing';
+import { tierFor } from '@/components/TierFrame';
 import { lookFor } from '@/lib/cosmetics';
 import { Button, Card, Empty, ErrorText, Input, LoadError, Loading, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
@@ -124,5 +126,5 @@ export default function Friends() {
 function FriendBadge({ id, name, choices }: { id: string; name: string; choices?: { kit: string | null; crest: string | null } }) {
   const career = useCareer(id);
   const look = lookFor(choices, career.info.level);
-  return <KitBadge name={name} kit={look.kit} design={look.design} size={36} />;
+  return <TierRing tier={tierFor(career.info.level, career.info.legendLaps)} size={36}><KitBadge name={name} kit={look.kit} design={look.design} size={36} /></TierRing>;
 }

@@ -7,14 +7,16 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { TableRow } from '@/lib/types';
-import { useNames } from '@/lib/data';
+import { useNames, useTiers } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { KitBadge } from './Art';
 import { peek } from './CardPeek';
+import { TierRing } from './TierRing';
 import { c, font, radius } from '@/theme/tokens';
 
 export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: TableRow[]; me: string | null; accent?: string; compact?: boolean }) {
   const names = useNames(rows.map((r) => r.user_id));
+  const tiers = useTiers(rows.map((r) => r.user_id));
   const looks = new Map((names.data ?? []).map((p) => [p.id, lookFor(p, 1)]));
   const zones = rows.length >= 8;
   // equal points share a position (1, 2, 2, 4…)
@@ -42,7 +44,7 @@ export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: T
             <View style={[st.zone, { backgroundColor: zone }]} />
             <Text style={[st.pos, pos === 1 && { color: c.gold }]}>{pos}</Text>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <KitBadge name={r.display_name} kit={look.kit} design={look.design} size={26} />
+              <TierRing tier={tiers.get(r.user_id)} size={26}><KitBadge name={r.display_name} kit={look.kit} design={look.design} size={26} /></TierRing>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[st.name, mine && { color: accent }]} numberOfLines={1}>{r.display_name}{pos === 1 && r.points > 0 ? ' ' : ''}{pos === 1 && r.points > 0 ? <Ionicons name="trophy" size={12} color={c.gold} /> : null}</Text>
                 {!compact ? <Text style={st.user} numberOfLines={1}>@{r.username}</Text> : null}

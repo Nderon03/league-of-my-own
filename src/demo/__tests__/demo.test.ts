@@ -43,7 +43,7 @@ describe('demo data', () => {
     await expect(demoRpc('tb_kickoff', { p_slot: 2 })).rejects.toThrow(/out_of_order/);
     await demoRpc('tb_kickoff', { p_slot: 1 });
     const a = (await demoRpc('tb_answer', { p_slot: 1, p_choice: 0 })) as { correct: boolean; points: number; answer: number };
-    expect(a.points).toBe(a.correct ? expect.any(Number) : 0);
+    if (!a.correct) expect(a.points).toBe(0);
     if (a.correct) expect(a.points).toBeGreaterThanOrEqual(100 + 90);
     await expect(demoRpc('tb_answer', { p_slot: 1, p_choice: 1 })).rejects.toThrow(/already_answered/);
   });
