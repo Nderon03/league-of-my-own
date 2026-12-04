@@ -15,6 +15,8 @@ export interface PlayerRow { id: number; name: string; team_id: number; position
 export interface MatchRow {
   id: number; competition_id: CompetitionId; season: number; matchday: number | null; stage: string; kickoff: string; status: string;
   home_team_id: number | null; away_team_id: number | null; home_goals: number | null; away_goals: number | null;
+  /** the score as it stands while it's on (never counts for points) */
+  live_home: number | null; live_away: number | null;
 }
 
 /** Shorter, friendlier names than the feed's ("Brighton Hove" → "Brighton"). */
@@ -45,11 +47,13 @@ export function ninetyMinutes(score: Json | undefined): { home: number | null; a
 export function matchRow(m: Json, comp: CompetitionId, season: number): MatchRow {
   const g = ninetyMinutes(m.score);
   const finished = m.status === 'FINISHED';
+  const on = m.status === 'IN_PLAY' || m.status === 'PAUSED';
   return {
     id: m.id, competition_id: comp, season, matchday: m.matchday ?? null, stage: m.stage ?? 'REGULAR_SEASON',
     kickoff: m.utcDate, status: m.status, home_team_id: m.homeTeam?.id ?? null, away_team_id: m.awayTeam?.id ?? null,
     // a live score isn't a result: only a finished match gets one
     home_goals: finished ? g.home : null, away_goals: finished ? g.away : null,
+    live_home: on ? m.score?.fullTime?.home ?? 0 : null, live_away: on ? m.score?.fullTime?.away ?? 0 : null,
   };
 }
 

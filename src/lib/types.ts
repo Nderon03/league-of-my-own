@@ -18,6 +18,8 @@ export interface Player { id: number; name: string; team_id: number | null; posi
 export interface Match {
   id: number; competition_id: CompId; season: number; matchday: number | null; stage: string; kickoff: string; status: string;
   home_team_id: number | null; away_team_id: number | null; home_goals: number | null; away_goals: number | null;
+  /** the score as it stands while it's on */
+  live_home?: number | null; live_away?: number | null;
 }
 export interface Prediction { user_id: string; match_id: number; home: number; away: number; predicted_at: string }
 

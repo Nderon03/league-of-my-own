@@ -132,3 +132,20 @@ export function dueSoon(round: Round, preds: Map<number, Pick<Prediction, 'home'
 
 /** A day is folded away once every game on it is over, unless the whole round is (then show it all). */
 export const foldable = (day: Match[], round: Match[]) => day.every(isFinished) && !round.every(isFinished);
+
+/**
+ * The round to open on: one with a game on now, else the first from this week on with a game you
+ * haven't called yet, else this week.
+ */
+export function startRoundIndex(rounds: Round[], preds: Map<number, unknown> | undefined, now: number): number {
+  const cur = currentRoundIndex(rounds, now);
+  if (!preds || rounds[cur]?.matches.some((m) => isLive(m, now))) return cur;
+  for (let i = cur; i < rounds.length; i++) if (rounds[i].matches.some((m) => isOpen(m, now) && !preds.has(m.id))) return i;
+  return cur;
+}
+
+/** Points as it stands while a game's on (null if you didn't call it or there's no live score). */
+export function livePoints(m: Match, p: Pick<Prediction, 'home' | 'away'> | undefined): number | null {
+  if (!p || m.live_home == null || m.live_away == null) return null;
+  return matchPoints(p.home, p.away, m.live_home, m.live_away);
+}

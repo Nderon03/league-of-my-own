@@ -11,7 +11,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { c, font, radius } from '@/theme/tokens';
 import type { Match, Prediction, Team } from '@/lib/types';
-import { pointsFor, stateOf } from '@/lib/matchday';
+import { livePoints, pointsFor, stateOf } from '@/lib/matchday';
+import { matchPoints } from '@/lib/progress';
+import type { MatePick } from '@/lib/data';
 import type { Draft, Side } from '@/lib/drafts';
 
 const native = Platform.OS !== 'web';
@@ -63,13 +65,17 @@ export interface MatchCardProps {
   /** Champions League: a cooler edge */
   stars?: boolean;
   accent?: string;
+  /** friends' and group-mates' picks, once it's kicked off */
+  mates?: MatePick[];
 }
 
-export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onOpen, stars, accent = c.primary }: MatchCardProps) {
+export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onOpen, stars, accent = c.primary, mates }: MatchCardProps) {
   const state = stateOf(match, now);
   const open = state === 'open' && !!onType;
   const [hc, ac] = sideColours(home, away);
   const pts = pointsFor(match, prediction);
+  const live = state === 'live' && match.live_home != null && match.live_away != null;
+  const nowPts = live ? livePoints(match, prediction) : null;
   const shown: Draft | null = draft ?? (prediction ? { h: prediction.home, a: prediction.away } : null);
   const dirty = !!draft;
   // before kick-off the card is for typing; after, a tap opens how everyone called it
@@ -86,6 +92,7 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             {dirty ? <Text style={[st.unsaved, { color: accent }]}>NOT SAVED</Text>
               : pts !== null ? <PointsBadge points={pts} />
+              : nowPts !== null ? <PointsBadge points={nowPts} live />
               : prediction && state === 'open' ? <Ionicons name="checkmark-circle" size={15} color="rgba(255,255,255,0.55)" accessibilityLabel="Saved" />
               : canOpen ? <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.5)" />
               : null}
@@ -95,10 +102,10 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
         <View style={st.body}>
           <TeamSide team={home} colour={hc} align="right" />
           <View style={st.centre}>
-            {state === 'final' ? (
+            {state === 'final' || live ? (
               <View style={{ alignItems: 'center', gap: 3 }}>
-                <Text style={st.result}>{match.home_goals}<Text style={st.dash}> – </Text>{match.away_goals}</Text>
-                <Text style={st.yours}>{prediction ? `You ${prediction.home}–${prediction.away}` : 'No prediction'}</Text>
+                <Text style={[st.result, live && { color: c.push }]}>{live ? match.live_home : match.home_goals}<Text style={st.dash}> – </Text>{live ? match.live_away : match.away_goals}</Text>
+                <Text style={st.yours}>{prediction ? `You ${prediction.home}–${prediction.away}${live && nowPts !== null ? ` · ${nowPts ? `+${nowPts}` : '0'} as it stands` : ''}` : 'No prediction'}</Text>
               </View>
             ) : (
               <View style={st.scoreRow}>
@@ -109,6 +116,7 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
           </View>
           <TeamSide team={away} colour={ac} align="left" />
         </View>
+        {mates?.length && state !== 'open' ? <MatesRow mates={mates} match={match} live={live} /> : null}
       </Wrap>
 
       {open && editing ? (
@@ -241,8 +249,34 @@ function LiveTag() {
   );
 }
 
+/** "Priya 2–1 · Tom 1–1 · +2": your mates' calls, coloured by what they're getting. */
+function MatesRow({ mates, match, live }: { mates: MatePick[]; match: Match; live: boolean }) {
+  const h = live ? match.live_home : match.home_goals;
+  const a = live ? match.live_away : match.away_goals;
+  const ptsOf = (p: MatePick) => (h == null || a == null ? null : matchPoints(p.home, p.away, h, a));
+  const sorted = [...mates].sort((x, y) => (ptsOf(y) ?? 0) - (ptsOf(x) ?? 0) || x.name.localeCompare(y.name));
+  const shown = sorted.slice(0, 3);
+  return (
+    <View style={st.mates} accessibilityLabel={`Your mates: ${sorted.map((p) => `${p.name} ${p.home}–${p.away}`).join(', ')}`}>
+      {shown.map((p) => {
+        const pts = ptsOf(p);
+        const col = pts === 5 ? c.push : pts === 3 ? c.primary : null;
+        return (
+          <View key={p.user_id} style={st.mate}>
+            <View style={[st.mateDot, { backgroundColor: col ?? 'rgba(255,255,255,0.25)' }]}>
+              <Text style={[st.mateInitial, pts === 3 && { color: c.onPrimary }]}>{p.name.slice(0, 1).toUpperCase()}</Text>
+            </View>
+            <Text style={st.mateText} numberOfLines={1}>{p.name.split(' ')[0]} {p.home}–{p.away}</Text>
+          </View>
+        );
+      })}
+      {sorted.length > 3 ? <Text style={st.mateText}>+{sorted.length - 3}</Text> : null}
+    </View>
+  );
+}
+
 /** +5 / +3 / 0, popping in the first time it's seen. */
-export function PointsBadge({ points }: { points: number }) {
+export function PointsBadge({ points, live }: { points: number; live?: boolean }) {
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, useNativeDriver: native, speed: 14, bounciness: 16 }).start();
@@ -250,14 +284,15 @@ export function PointsBadge({ points }: { points: number }) {
   const col = points === 5 ? c.push : points === 3 ? c.primary : 'rgba(255,255,255,0.16)';
   const ink = points === 3 ? c.onPrimary : '#FFFFFF';
   return (
-    <Animated.View style={[st.pts, { backgroundColor: col, transform: [{ scale: pop }] }]}>
+    <Animated.View style={[st.pts, { backgroundColor: col, transform: [{ scale: pop }] }, live && { opacity: 0.75 }]}>
       <Text style={[st.ptsText, { color: ink }]}>{points === 5 ? '+5' : points === 3 ? '+3' : '0'}</Text>
     </Animated.View>
   );
 }
 
 const st = StyleSheet.create({
-  card: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(14,6,22,0.78)' },
+  // no text selection on a drag, so a swipe always swipes
+  card: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(14,6,22,0.78)', ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null) },
   cardStars: { backgroundColor: 'rgba(5,10,30,0.8)', borderColor: 'rgba(201,211,230,0.14)' },
   inner: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, gap: 6 },
   topRow: { flexDirection: 'row', alignItems: 'center', minHeight: 20 },
@@ -279,6 +314,11 @@ const st = StyleSheet.create({
   unsaved: { fontFamily: font.mono, fontSize: 10, letterSpacing: 0.6 },
   pts: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, minWidth: 30, alignItems: 'center' },
   ptsText: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 0.3 },
+  mates: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 4 },
+  mate: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 110 },
+  mateDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  mateInitial: { fontFamily: font.bodySemi, fontSize: 10, color: '#FFFFFF' },
+  mateText: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.75)' },
   numbers: { paddingHorizontal: 10, paddingBottom: 10, gap: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', paddingTop: 8 },
   numbersLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.8, textAlign: 'center' },
   num: { flex: 1, height: 38, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },

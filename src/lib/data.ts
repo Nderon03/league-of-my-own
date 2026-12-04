@@ -156,9 +156,10 @@ export function useMatchPredictions(match: number | undefined, enabled: boolean)
 
 // ── The table ─────────────────────────────────────────────────────────────────────────────────
 /** Everyone (or a group) for a competition: the whole season, or one matchday. */
-export function useLeaderboard(comp: CompId, group: string | null, matchday: number | null = null) {
+export function useLeaderboard(comp: CompId, group: string | null, matchday: number | null = null, enabled = true) {
   return useQuery({
     queryKey: ['leaderboard', comp, group, matchday],
+    enabled,
     refetchInterval: 120_000,
     queryFn: async () => (await rpc<TableRow[]>('leaderboard', { p_competition: comp, p_group: group, p_matchday: matchday }))
       .map((r) => ({ ...r, points: Number(r.points), match_points: Number(r.match_points), season_points: Number(r.season_points), exact: Number(r.exact), results: Number(r.results), predicted: Number(r.predicted) })),
@@ -421,4 +422,54 @@ export function useScoredFor(userIds: string[], comp: CompId, season: number | u
       return out;
     },
   });
+}
+
+// ── Matchday extras ───────────────────────────────────────────────────────────────────────────
+export interface MatePick { user_id: string; name: string; home: number; away: number }
+
+/** Your friends' and group-mates' picks for the games that have kicked off (hidden before that). */
+export function useMatesPicks(matchIds: number[]) {
+  const { userId } = useAuth();
+  const friends = useFriendships();
+  const mates = useGroupMates();
+  const people = useMemo(() => [...new Set([...(friends.data?.friends ?? []), ...(mates.data ?? [])])].filter((u) => u !== userId), [friends.data, mates.data, userId]);
+  const names = useNames(people);
+  const key = [...matchIds].sort((a, b) => a - b).join(',');
+  const picks = useQuery({
+    queryKey: ['mates-picks', key, people.join(',')],
+    enabled: matchIds.length > 0 && people.length > 0,
+    refetchInterval: 300_000,
+    queryFn: () => q<Prediction[]>(supabase.from('predictions').select('user_id, match_id, home, away, predicted_at').in('match_id', matchIds).in('user_id', people)),
+  });
+  return useMemo(() => {
+    const nameOf = new Map((names.data ?? []).map((n) => [n.id, n.display_name || n.username]));
+    const out = new Map<number, MatePick[]>();
+    for (const p of picks.data ?? []) {
+      const list = out.get(p.match_id) ?? [];
+      list.push({ user_id: p.user_id, name: nameOf.get(p.user_id) ?? '…', home: p.home, away: p.away });
+      out.set(p.match_id, list);
+    }
+    return out;
+  }, [picks.data, names.data]);
+}
+
+/** Where you stand in your (biggest) group this season: "2nd in Sunday League · 3 pts off top". */
+export function useMyGroupStanding(comp: CompId) {
+  const { userId } = useAuth();
+  const groups = useMyGroups();
+  const group = [...(groups.data ?? [])].sort((a, b) => b.members - a.members)[0];
+  const board = useLeaderboard(comp, group?.id ?? null, null, !!group);
+  return useMemo(() => {
+    if (groups.isLoading) return { state: 'loading' as const };
+    if (!group) return { state: 'none' as const };
+    const rows = board.data ?? [];
+    const i = rows.findIndex((r) => r.user_id === userId);
+    if (i < 0) return { state: 'loading' as const };
+    const me = rows[i];
+    // shared places: everyone on the same points is the same position
+    const rank = rows.filter((r) => r.points > me.points).length + 1;
+    const top = rows[0].points;
+    const second = rows.find((r) => r.user_id !== userId)?.points ?? me.points;
+    return { state: 'ok' as const, group, rank, size: rows.length, behind: top - me.points, clear: rank === 1 ? me.points - second : 0 };
+  }, [groups.isLoading, group, board.data, userId]);
 }

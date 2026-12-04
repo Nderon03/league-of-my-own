@@ -50,6 +50,8 @@ describe('matches', () => {
     }
     const live = matchRow({ ...plMatches.matches[0], status: 'IN_PLAY', score: { duration: 'REGULAR', fullTime: { home: 1, away: 0 } } }, 'PL', 2026);
     expect(live.home_goals).toBeNull();
+    expect([live.live_home, live.live_away]).toEqual([1, 0]);
+    expect(rows.every((r) => r.status === 'IN_PLAY' || (r.live_home === null && r.live_away === null))).toBe(true);
   });
 
   it('extra time and penalties never count: the 90-minute score does', () => {

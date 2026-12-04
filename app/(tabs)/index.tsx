@@ -10,8 +10,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
-import { useCompetition, useMatches, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams } from '@/lib/data';
-import { byDay, countdown, currentRoundIndex, dueSoon, foldable, pointsFor, roundsOf, summarise, type Round } from '@/lib/matchday';
+import { useCompetition, useMatches, useMatesPicks, useMyGroupStanding, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams } from '@/lib/data';
+import { useHint } from '@/lib/hints';
+import { byDay, countdown, currentRoundIndex, dueSoon, foldable, isOpen, pointsFor, roundsOf, startRoundIndex, summarise, type Round } from '@/lib/matchday';
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { Wordmark } from '@/components/Logo';
@@ -19,6 +20,8 @@ import { LoadError } from '@/components/ui';
 import { useScoreDrafts } from '@/lib/drafts';
 
 const native = Platform.OS !== 'web';
+// a drag across text shouldn't select it: it should swipe
+const noSelect = (Platform.OS === 'web' ? { userSelect: 'none' } : {}) as object;
 import { useNow } from '@/lib/format';
 
 export default function MatchdayScreen() {
@@ -47,8 +50,30 @@ export default function MatchdayScreen() {
   // which round you're on, per competition (switching back keeps your place)
   const [picked, setPicked] = useState<Record<string, number>>({});
   const current = useMemo(() => currentRoundIndex(rounds, now), [rounds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const index = Math.min(picked[comp] ?? current, Math.max(0, rounds.length - 1));
+  const start = useMemo(() => startRoundIndex(rounds, preds.data, now), [rounds, !!preds.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const index = Math.min(picked[comp] ?? start, Math.max(0, rounds.length - 1));
   const round = rounds[index];
+  const started = useMemo(() => (round?.matches ?? []).filter((m) => Date.parse(m.kickoff) <= now).map((m) => m.id), [round, now]);
+  const mates = useMatesPicks(started);
+  const [hintOn, hintDone] = useHint('score');
+  const hintMatch = hintOn && !d.pending ? round?.matches.find((m) => isOpen(m, now) && !preds.data?.has(m.id))?.id : undefined;
+
+  // the card you're typing on slides up clear of the Save bar
+  const cards = useRef(new Map<number, React.ComponentRef<typeof View>>()).current;
+  const offset = useRef(0);
+  const { height: screenH } = useWindowDimensions();
+  useEffect(() => {
+    const id = d.editing?.id;
+    if (id === undefined) return;
+    const t = setTimeout(() => {
+      cards.get(id)?.measureInWindow((_x, y, _w, h) => {
+        const limit = screenH - 66 - 96; // tab bar, Save bar
+        if (y + h > limit) scroll.current?.scrollTo({ y: offset.current + (y + h - limit) + 8, animated: true });
+        else if (y < insets.top + 8) scroll.current?.scrollTo({ y: Math.max(0, offset.current + y - insets.top - 16), animated: true });
+      });
+    }, 220);
+    return () => clearTimeout(t);
+  }, [d.editing?.id, d.editing?.side, screenH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // swipe left/right for the next/previous round: the page follows your finger, then slides
   const slide = useRef(new Animated.Value(0)).current;
@@ -68,9 +93,11 @@ export default function MatchdayScreen() {
   goRef.current = go;
   const indexRef = useRef(index);
   indexRef.current = index;
+  // a tap that ends a swipe (a mouse drag) isn't a tap
+  const swipedAt = useRef(0);
   const swipe = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
-    onPanResponderMove: (_e, g) => slide.setValue(g.dx * 0.45),
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+    onPanResponderMove: (_e, g) => { swipedAt.current = Date.now(); slide.setValue(g.dx * 0.45); },
     onPanResponderRelease: (_e, g) => {
       if (g.dx < -60 || g.vx < -0.5) goRef.current(indexRef.current + 1);
       else if (g.dx > 60 || g.vx > 0.5) goRef.current(indexRef.current - 1);
@@ -113,9 +140,11 @@ export default function MatchdayScreen() {
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(d.pending ? 28 : 16), paddingHorizontal: space(4), gap: space(3), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" />}
         keyboardShouldPersistTaps="handled"
+        onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={32}
       >
-        <View style={{ gap: space(3) }}>
-          <Wordmark size={18} />
+        <View style={{ gap: space(2.5) }}>
+          <Wordmark size={15} />
           <CompSwitch value={comp} onChange={(v) => { d.setEditing(null); setComp(v); scroll.current?.scrollTo({ y: 0, animated: false }); }} />
         </View>
 
@@ -124,8 +153,8 @@ export default function MatchdayScreen() {
         {round ? (
           <>
             <RoundPicker rounds={rounds} index={index} onPick={go} accent={theme.accent} current={current} />
-            <Animated.View {...swipe.panHandlers} style={{ gap: space(3), transform: [{ translateX: slide }] }}>
-              <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} />
+            <Animated.View {...swipe.panHandlers} style={[{ gap: space(3), transform: [{ translateX: slide }] }, noSelect]}>
+              <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} comp={comp} />
               <SeasonNudge comp={comp} now={now} />
               {byDay(round.matches).map((day) => {
                 const fold = foldable(day.matches, round.matches) && !unfolded[day.day];
@@ -143,6 +172,8 @@ export default function MatchdayScreen() {
                 <View key={day.day} style={{ gap: space(2) }}>
                   <Text style={st.day}>{day.day.toUpperCase()}</Text>
                   {day.matches.map((m) => (
+                    <View key={m.id} ref={(r) => { if (r) cards.set(m.id, r); else cards.delete(m.id); }} collapsable={false} style={{ gap: 6 }}>
+                    {hintMatch === m.id ? <Hint accent={theme.accent} /> : null}
                     <MatchCard
                       key={m.id}
                       match={m}
@@ -154,10 +185,12 @@ export default function MatchdayScreen() {
                       accent={theme.accent}
                       draft={d.drafts[m.id]}
                       editing={d.editing?.id === m.id ? d.editing.side : null}
-                      onEdit={(side) => d.setEditing(side ? { id: m.id, side } : null)}
+                      onEdit={(side) => { if (side) hintDone(); d.setEditing(side ? { id: m.id, side } : null); }}
                       onType={(side, n) => d.type(m.id, side, n)}
-                      onOpen={() => router.push(`/match/${m.id}`)}
+                      onOpen={() => { if (Date.now() - swipedAt.current > 400) router.push(`/match/${m.id}`); }}
+                      mates={mates.get(m.id)}
                     />
+                    </View>
                   ))}
                 </View>
                 );
@@ -247,7 +280,7 @@ function RoundPicker({ rounds, index, onPick, accent, current }: { rounds: Round
   );
 }
 
-function Summary({ round, preds, now, accent }: { round: Round; preds: Map<number, import('@/lib/types').Prediction>; now: number; accent: string }) {
+function Summary({ round, preds, now, accent, comp }: { round: Round; preds: Map<number, import('@/lib/types').Prediction>; now: number; accent: string; comp: 'PL' | 'CL' }) {
   const s = summarise(round, preds, now);
   const soon = dueSoon(round, preds, now);
   const pct = s.total ? s.predicted / s.total : 0;
@@ -257,41 +290,65 @@ function Summary({ round, preds, now, accent }: { round: Round; preds: Map<numbe
   }, [pct, bar]);
   return (
     <View style={st.summary}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.sumLabel}>{s.open ? 'PREDICTED' : 'YOUR ROUND'}</Text>
-          <Text style={st.sumBig}>
-            {s.open ? `${s.predicted}/${s.total}` : `${s.points} pts`}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          {s.nextKickoff ? (
-            <>
-              <Text style={st.sumLabel}>NEXT KICK-OFF</Text>
-              <Text style={[st.sumMid, { color: accent }]}>in {countdown(s.nextKickoff - now)}</Text>
-            </>
-          ) : (
-            <>
-              <Text style={st.sumLabel}>{s.settled === s.total ? 'FINAL' : 'SO FAR'}</Text>
-              <Text style={st.sumMid}>{s.exact} exact · {s.results} right</Text>
-            </>
-          )}
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <Text style={st.sumBig}>{s.open ? `${s.predicted}/${s.total}` : `${s.points} pts`}</Text>
+        <Text style={[st.sumLabel, { flex: 1 }]}>{s.open ? 'CALLED' : s.settled === s.total ? 'THIS ROUND' : 'SO FAR'}</Text>
+        {s.nextKickoff ? (
+          <Text style={st.sumMid}>Kick-off <Text style={{ color: accent }}>in {countdown(s.nextKickoff - now)}</Text></Text>
+        ) : (
+          <Text style={st.sumMid}>{s.exact} exact · {s.results} right</Text>
+        )}
       </View>
-      <View style={st.track}>
-        <Animated.View style={[st.fill, { backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
-      </View>
+      {s.open ? (
+        <View style={st.track}>
+          <Animated.View style={[st.fill, { backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        </View>
+      ) : null}
       {soon ? (
         <View style={st.soon}>
           <Ionicons name="alarm" size={16} color="#FFFFFF" />
           <Text style={st.soonText}>{soon.count === 1 ? '1 game' : `${soon.count} games`} not called · kick-off in {countdown(soon.first - now)}</Text>
         </View>
-      ) : s.openUnpredicted > 0 ? (
-        <Text style={st.sumNote}>{s.openUnpredicted} still to call. Tap a score to start.</Text>
-      ) : s.open > 0 ? (
-        <Text style={st.sumNote}>All in. You can change any score until its kick-off.</Text>
       ) : null}
+      <GroupLine comp={comp} accent={accent} />
     </View>
+  );
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
+/** "2nd in Sunday League Legends · 3 pts off top", or a nudge to start a group. */
+function GroupLine({ comp, accent }: { comp: 'PL' | 'CL'; accent: string }) {
+  const g = useMyGroupStanding(comp);
+  if (g.state === 'loading') return null;
+  const text = g.state === 'none'
+    ? <>Play your mates: <Text style={{ color: accent }}>start a group</Text></>
+    : <>{g.rank === 1 ? 'Top' : ordinal(g.rank)} of {g.size} in <Text style={st.groupName}>{g.group.name}</Text>{g.rank === 1 ? (g.clear ? ` · ${g.clear} pts clear` : ' · level at the top') : ` · ${g.behind} pts off top`}</>;
+  return (
+    <Pressable onPress={() => router.push(g.state === 'ok' ? `/group/${g.group.id}` : '/groups')} accessibilityRole="button" style={st.groupLine}>
+      <Ionicons name={g.state === 'ok' && g.rank === 1 ? 'trophy' : 'people'} size={14} color={g.state === 'ok' && g.rank === 1 ? c.gold : 'rgba(255,255,255,0.7)'} />
+      <Text style={st.groupText} numberOfLines={1}>{text}</Text>
+      <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.5)" />
+    </Pressable>
+  );
+}
+
+/** First visit only: where to tap. */
+function Hint({ accent }: { accent: string }) {
+  const bob = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(bob, { toValue: 1, duration: 600, useNativeDriver: native }),
+      Animated.timing(bob, { toValue: 0, duration: 600, useNativeDriver: native }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [bob]);
+  return (
+    <Animated.View style={[st.hint, { backgroundColor: accent, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }]}>
+      <Text style={st.hintText}>Tap a box to call the score, then Save</Text>
+      <Ionicons name="arrow-down" size={14} color={c.onPrimary} />
+    </Animated.View>
   );
 }
 
@@ -327,16 +384,21 @@ function SkeletonCards() {
 const st = StyleSheet.create({
   day: { fontFamily: font.displayHeavy, fontSize: 12, letterSpacing: 1.4, color: 'rgba(255,255,255,0.72)', marginTop: space(1) },
   roundHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  arrow: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  roundLabel: { fontFamily: font.displayHeavy, fontSize: 28, color: '#FFFFFF', letterSpacing: 0.5 },
+  arrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  roundLabel: { fontFamily: font.displayHeavy, fontSize: 22, color: '#FFFFFF', letterSpacing: 0.5 },
   backToNow: { fontFamily: font.bodySemi, fontSize: 12, textDecorationLine: 'underline' },
-  chip: { height: 34, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' },
+  chip: { height: 30, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' },
   chipText: { fontFamily: font.mono, fontSize: 13, color: '#FFFFFF' },
   nowDot: { position: 'absolute', bottom: 3, width: 4, height: 4, borderRadius: 2 },
-  summary: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: radius.lg, padding: space(4), gap: space(2), borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  summary: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: radius.lg, paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2), borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   sumLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: 1 },
-  sumBig: { fontFamily: font.displayHeavy, fontSize: 30, color: '#FFFFFF' },
-  sumMid: { fontFamily: font.bodySemi, fontSize: 15, color: '#FFFFFF' },
+  sumBig: { fontFamily: font.displayHeavy, fontSize: 22, color: '#FFFFFF' },
+  sumMid: { fontFamily: font.bodySemi, fontSize: 13.5, color: '#FFFFFF' },
+  groupLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space(2), borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
+  groupText: { flex: 1, fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
+  groupName: { fontFamily: font.bodySemi, color: '#FFFFFF' },
+  hint: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
+  hintText: { fontFamily: font.bodySemi, fontSize: 13, color: c.onPrimary },
   sumNote: { fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },

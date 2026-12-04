@@ -1,8 +1,8 @@
-// LEAGUE OF MY OWN Autopilot: runs every 15 minutes (see supabase/cron.sql). Every step is safe to repeat.
+// LEAGUE OF MY OWN Autopilot: runs every 5 minutes (see supabase/cron.sql). Every step is safe to repeat.
 //
 //  1. Competitions: season dates and the current matchday               (every 6 hours)
 //  2. Teams:        clubs, colours and squads (for season predictions)   (every 12 hours)
-//  3. Matches:      every fixture, kick-off time and 90-minute result    (every run)
+//  3. Matches:      every fixture, kick-off time, live score and 90-minute result (every run)
 //  4. Lock:         season predictions lock at the first kick-off on New Year's Day
 //  5. Season:       when the last match is played, the season predictions are settled from the
 //                   final table and the scorers list (clean sheets and red cards: an admin confirms)
@@ -107,7 +107,8 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
     if (missing.size) await must(db.from('teams').upsert([...missing.values()].map(teamRow)));
     for (let i = 0; i < rows.length; i += 500) await must(db.from('matches').upsert(rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date(now).toISOString() }))));
     const done = rows.filter((r) => r.home_goals !== null).length;
-    log.push(`${id}: ${rows.length} matches (${done} played)`);
+    const on = rows.filter((r) => r.live_home !== null).length;
+    log.push(`${id}: ${rows.length} matches (${done} played${on ? `, ${on} on now` : ''})`);
     if (id === 'PL') plKickoffs.push(...rows.map((r) => r.kickoff));
     // 5. the end of the season
     if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
