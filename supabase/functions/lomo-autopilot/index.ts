@@ -11,6 +11,8 @@
 //  6. TOP BINS:     today's questions are picked (the bank is checked when it's built)
 //  7. Remind:       an hour before kick-off, anyone playing that competition who still has a match
 //                   in that slot to score gets one nudge (never any results)
+//  8. Results:      when a round is all played, everyone who called any of it gets one push with
+//                   their points and where it left them in their groups
 //
 // POST {}                (service-role key: the scheduler)
 // POST { force: true }   (admin: refresh teams and competitions now, not on their timer)
@@ -18,6 +20,8 @@
 // Needs the secret FOOTBALL_DATA_TOKEN (a free football-data.org key).
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
+import { doneRounds, matchPoints, resultsMessage, type DoneRound } from '../_shared/football/results.ts';
+import { bestMove, withRound, type GroupTotals } from '../_shared/football/movement.ts';
 import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -134,6 +138,8 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
     if (id === 'PL') plKickoffs.push(...rows.map((r) => r.kickoff));
     // 5. the end of the season
     if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
+    // 8. results pushes for rounds that have just finished
+    for (const round of doneRounds(rows, now)) await results(db, c, round, log).catch((e) => log.push(`${id} results: ${(e as Error).message}`));
   }
   // 4. season predictions lock at the first Premier League kick-off on the lock day
   for (const c of comps ?? []) {
@@ -178,13 +184,60 @@ async function remind(db: Db, comps: Json[], now: number, log: string[]) {
   if (sent) log.push(`Reminders: ${sent} sent`);
 }
 
+/** "Matchday 14 is done: 17 pts. 3 exact scores. You're up to 2nd in Sunday League." Once per round. */
+async function results(db: Db, comp: Json, round: DoneRound, log: string[]) {
+  const key = `results:${comp.id}:${comp.season}:${round.key}`;
+  const { data: seen } = await db.from('notification_log').select('key').eq('key', key).maybeSingle();
+  if (seen || !(await once(db, key))) return;
+  const { data: calls } = await db.from('predictions').select('user_id, match_id, home, away').in('match_id', round.ids);
+  const callers = [...new Set((calls ?? []).map((p) => p.user_id as string))];
+  if (!callers.length) return;
+  const { data: people } = await db.from('profiles').select('id, push_token').in('id', callers).not('push_token', 'is', null);
+  if (!people?.length) return;
+  const ids = people.map((p) => p.id as string);
+  // their groups, and everyone in them
+  const { data: mine } = await db.from('memberships').select('group_id, user_id').in('user_id', ids).is('left_at', null);
+  const groupIds = [...new Set((mine ?? []).map((m) => m.group_id as string))];
+  const [{ data: groups }, { data: members }] = groupIds.length
+    ? await Promise.all([db.from('groups').select('id, name').in('id', groupIds), db.from('memberships').select('group_id, user_id').in('group_id', groupIds).is('left_at', null)])
+    : [{ data: [] as Json[] }, { data: [] as Json[] }];
+  const everyone = [...new Set([...ids, ...(members ?? []).map((m) => m.user_id as string)])];
+  // the season so far: every played match of this competition, and everyone's calls on them
+  const { data: season } = await db.from('predictions').select('user_id, match_id, home, away, matches!inner(competition_id, season, status, home_goals, away_goals)')
+    .in('user_id', everyone).eq('matches.competition_id', comp.id).eq('matches.season', comp.season).eq('matches.status', 'FINISHED').range(0, 99999);
+  const inRound = new Set(round.ids);
+  const before = new Map<string, number>();
+  const scored = new Map<string, number>();
+  const exact = new Map<string, number>();
+  for (const p of season ?? []) {
+    const m = p.matches as Json;
+    if (m.home_goals === null || m.away_goals === null) continue;
+    const pts = matchPoints(p.home, p.away, m.home_goals, m.away_goals);
+    const into = inRound.has(p.match_id) ? scored : before;
+    into.set(p.user_id, (into.get(p.user_id) ?? 0) + pts);
+    if (inRound.has(p.match_id) && pts === 5) exact.set(p.user_id, (exact.get(p.user_id) ?? 0) + 1);
+  }
+  const totals: GroupTotals[] = (groups ?? []).map((g) => {
+    const who = (members ?? []).filter((m) => m.group_id === g.id).map((m) => m.user_id as string);
+    const b = new Map(who.map((u) => [u, before.get(u) ?? 0]));
+    return { id: g.id, name: g.name, before: b, after: withRound(b, new Map(who.map((u) => [u, scored.get(u) ?? 0]))) };
+  });
+  let sent = 0;
+  for (const p of people) {
+    const theirs = totals.filter((g) => (mine ?? []).some((m) => m.user_id === p.id && m.group_id === g.id));
+    await push([p.push_token as string], resultsMessage(round.label, scored.get(p.id) ?? 0, exact.get(p.id) ?? 0, bestMove(p.id, theirs)));
+    sent++;
+  }
+  log.push(`${comp.id} ${round.label}: ${sent} results pushes`);
+}
+
 /** Record a notification; false if it's already gone out (so each is sent once). */
 async function once(db: Db, key: string): Promise<boolean> {
   const { error } = await db.from('notification_log').insert({ key });
   return !error;
 }
 
-/** Expo push, in batches of 100. Notifications never contain results. */
+/** Expo push, in batches of 100. Reminders never contain results; results pushes come after the round is over. */
 async function push(tokens: string[], msg: { title: string; body: string }) {
   const valid = [...new Set(tokens.filter((t) => t?.startsWith('ExponentPushToken')))];
   for (let i = 0; i < valid.length; i += 100) {
