@@ -1,7 +1,7 @@
 /**
  * A match card, kept clean: a dark card with each club's colour as a soft glow from its own side
- * and a kit swatch by its name (never a crest). Tap a score box, pick a number, it hops to the
- * other side; nothing is saved until you press Save. Once it kicks off it locks; at full time the
+ * and a kit swatch by its name (never a crest). Tap anywhere on it, pick the numbers (it hops from
+ * home to away), tick Confirm; Submit then sends every confirmed card at once. Once it kicks off it locks; at full time the
  * real score lands and your points pop in (+5 exact in pink, +3 result in green).
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -57,10 +57,14 @@ export interface MatchCardProps {
   now: number;
   /** a score you've typed but not saved */
   draft?: Draft;
-  /** which box is open for typing on this card */
-  editing?: Side | null;
-  onEdit?: (side: Side | null) => void;
+  /** which box is open for typing on this card ('confirm': open, no box picked) */
+  editing?: Side | 'confirm' | null;
+  onEdit?: (side: Side | 'confirm' | null) => void;
   onType?: (side: Side, n: number) => void;
+  /** tick: this score's done (sent with the rest on Submit) */
+  onConfirm?: () => void;
+  /** what the Confirm button says */
+  confirmLabel?: string;
   onOpen?: () => void;
   /** Champions League: a cooler edge */
   stars?: boolean;
@@ -69,7 +73,7 @@ export interface MatchCardProps {
   mates?: MatePick[];
 }
 
-export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onOpen, stars, accent = c.primary, mates }: MatchCardProps) {
+export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onConfirm, confirmLabel = 'Confirm', onOpen, stars, accent = c.primary, mates }: MatchCardProps) {
   const state = stateOf(match, now);
   const open = state === 'open' && !!onType;
   const [hc, ac] = sideColours(home, away);
@@ -78,19 +82,30 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
   const nowPts = live ? livePoints(match, prediction) : null;
   const shown: Draft | null = draft ?? (prediction ? { h: prediction.home, a: prediction.away } : null);
   const dirty = !!draft;
-  // before kick-off the card is for typing; after, a tap opens how everyone called it
+  const ticked = !!draft?.ok;
+  // before kick-off a tap anywhere opens it for typing; after, a tap opens how everyone called it
   const canOpen = !!onOpen && !open;
-  const Wrap = (canOpen ? Pressable : View) as React.ComponentType<React.ComponentProps<typeof Pressable>>;
+  const tappable = canOpen || open;
+  const Wrap = (tappable ? Pressable : View) as React.ComponentType<React.ComponentProps<typeof Pressable>>;
+  const startEditing = () => {
+    tap();
+    if (editing) { onEdit?.(null); return; }
+    onEdit?.(shown?.h == null ? 'h' : shown?.a == null ? 'a' : dirty ? 'confirm' : 'h');
+  };
+  const wrapProps = canOpen
+    ? { onPress: onOpen, accessibilityRole: 'button' as const, accessibilityLabel: `${home?.short_name ?? 'TBC'} against ${away?.short_name ?? 'TBC'}, details` }
+    : open ? { onPress: startEditing, accessibilityRole: 'button' as const, accessibilityLabel: `${home?.short_name ?? 'TBC'} against ${away?.short_name ?? 'TBC'}, call the score` } : {};
 
   return (
-    <View style={[st.card, stars && st.cardStars, dirty && { borderColor: accent }]}>
+    <View style={[st.card, stars && st.cardStars, (dirty || editing) && { borderColor: ticked ? accent : 'rgba(255,255,255,0.32)' }, ticked && { borderWidth: 1.5 }]}>
       <Glow home={glowOf(hc)} away={glowOf(ac)} />
-      <Wrap {...(canOpen ? { onPress: onOpen, accessibilityRole: 'button' as const, accessibilityLabel: `${home?.short_name ?? 'TBC'} against ${away?.short_name ?? 'TBC'}, details` } : {})} style={st.inner}>
+      <Wrap {...wrapProps} style={st.inner}>
         <View style={st.topRow}>
           <View style={{ flex: 1 }} />
           <StateTag state={state} match={match} />
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            {dirty ? <Text style={[st.unsaved, { color: accent }]}>NOT SAVED</Text>
+            {ticked ? <View style={[st.tick, { backgroundColor: accent }]}><Ionicons name="checkmark" size={11} color={inkOn(accent)} /><Text style={[st.unsaved, { color: inkOn(accent) }]}>CONFIRMED</Text></View>
+              : dirty ? <Text style={[st.unsaved, { color: 'rgba(255,255,255,0.7)' }]}>NOT CONFIRMED</Text>
               : pts !== null ? <PointsBadge points={pts} />
               : nowPts !== null ? <PointsBadge points={nowPts} live />
               : prediction && state === 'open' ? <Ionicons name="checkmark-circle" size={15} color="rgba(255,255,255,0.55)" accessibilityLabel="Saved" />
@@ -109,8 +124,8 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
               </View>
             ) : (
               <View style={st.scoreRow}>
-                <GoalBox value={shown?.h ?? null} open={open} focused={editing === 'h'} dirty={dirty} accent={accent} label={`${home?.short_name ?? 'Home'} goals`} onPress={() => { tap(); onEdit?.(editing === 'h' ? null : 'h'); }} />
-                <GoalBox value={shown?.a ?? null} open={open} focused={editing === 'a'} dirty={dirty} accent={accent} label={`${away?.short_name ?? 'Away'} goals`} onPress={() => { tap(); onEdit?.(editing === 'a' ? null : 'a'); }} />
+                <GoalBox value={shown?.h ?? null} open={open} focused={editing === 'h'} dirty={dirty} accent={accent} label={`${home?.short_name ?? 'Home'} goals`} onPress={() => { tap(); onEdit?.(editing === 'h' ? 'confirm' : 'h'); }} />
+                <GoalBox value={shown?.a ?? null} open={open} focused={editing === 'a'} dirty={dirty} accent={accent} label={`${away?.short_name ?? 'Away'} goals`} onPress={() => { tap(); onEdit?.(editing === 'a' ? 'confirm' : 'a'); }} />
               </View>
             )}
           </View>
@@ -120,12 +135,24 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
       </Wrap>
 
       {open && editing ? (
-        <NumberRow
-          label={`${(editing === 'h' ? home : away)?.short_name ?? (editing === 'h' ? 'Home' : 'Away')} goals`}
-          value={shown?.[editing] ?? null}
-          accent={accent}
-          onPick={(n) => { tap(); onType!(editing, n); }}
-        />
+        <View style={st.panel}>
+          {editing !== 'confirm' ? (
+            <NumberRow
+              label={`${(editing === 'h' ? home : away)?.short_name ?? (editing === 'h' ? 'Home' : 'Away')} goals`}
+              value={shown?.[editing] ?? null}
+              accent={accent}
+              onPick={(n) => { tap(); onType!(editing, n); }}
+            />
+          ) : null}
+          <ConfirmRow
+            score={shown}
+            dirty={dirty}
+            accent={accent}
+            label={confirmLabel}
+            onConfirm={() => { if (native) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); onConfirm?.(); }}
+            onClose={() => onEdit?.(null)}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -194,6 +221,34 @@ function GoalBox({ value, open, focused, dirty, accent, label, onPress }: { valu
         <Text style={[st.goal, value === null && { color: 'rgba(255,255,255,0.4)' }, dirty && value !== null && { color: accent }]}>{value ?? '–'}</Text>
       </Animated.View>
     </Pressable>
+  );
+}
+
+/** Under the numbers: your score so far and the tick that confirms it. */
+function ConfirmRow({ score, dirty, accent, label, onConfirm, onClose }: { score: Draft | null; dirty: boolean; accent: string; label: string; onConfirm: () => void; onClose: () => void }) {
+  const done = !!score && score.h !== null && score.a !== null;
+  if (!dirty) {
+    return (
+      <View style={st.confirmRow}>
+        <Text style={st.confirmText}>{score && done ? `Saved ${score.h}–${score.a}. Tap a number to change it.` : 'Pick both scores'}</Text>
+        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" style={st.closeBtn}><Text style={st.closeText}>Done</Text></Pressable>
+      </View>
+    );
+  }
+  return (
+    <View style={st.confirmRow}>
+      <Text style={st.confirmText}>{done ? `Your call: ${score!.h}–${score!.a}` : 'Pick both scores'}</Text>
+      <Pressable
+        onPress={onConfirm}
+        disabled={!done}
+        accessibilityRole="button"
+        accessibilityLabel={done ? `${label} ${score!.h}–${score!.a}` : label}
+        style={({ pressed }) => [st.confirmBtn, { backgroundColor: accent, opacity: done ? 1 : 0.35 }, pressed && { transform: [{ scale: 0.96 }] }]}
+      >
+        <Ionicons name="checkmark" size={16} color={inkOn(accent)} />
+        <Text style={[st.confirmBtnText, { color: inkOn(accent) }]}>{label}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -319,7 +374,15 @@ const st = StyleSheet.create({
   mateDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   mateInitial: { fontFamily: font.bodySemi, fontSize: 10, color: '#FFFFFF' },
   mateText: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.75)' },
-  numbers: { paddingHorizontal: 10, paddingBottom: 10, gap: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', paddingTop: 8 },
+  panel: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
+  numbers: { paddingHorizontal: 10, gap: 6, paddingTop: 8 },
+  confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  confirmText: { flex: 1, fontFamily: font.body, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
+  confirmBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 16, borderRadius: radius.pill },
+  confirmBtnText: { fontFamily: font.bodySemi, fontSize: 14.5 },
+  closeBtn: { height: 38, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  closeText: { fontFamily: font.bodySemi, fontSize: 14, color: '#FFFFFF' },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill },
   numbersLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.8, textAlign: 'center' },
   num: { flex: 1, height: 38, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: font.mono, fontSize: 17, color: '#FFFFFF' },

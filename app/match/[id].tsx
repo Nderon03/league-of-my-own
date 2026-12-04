@@ -47,22 +47,16 @@ export default function MatchScreen() {
       <Stack.Screen options={{ title: home && away ? `${home.short_name} v ${away.short_name}` : 'Match' }} />
       <MatchCard
         match={m} home={home} away={away} prediction={mine.data?.get(m.id)} now={now} stars={m.competition_id === 'CL'}
-        draft={d.drafts[m.id]} editing={d.editing?.side ?? null}
-        onEdit={(side) => d.setEditing(side ? { id: m.id, side } : null)} onType={(side, n) => d.type(m.id, side, n)}
+        draft={d.drafts[m.id]} editing={d.editing ? d.editing.side ?? 'confirm' : null}
+        onEdit={(side) => d.setEditing(side ? { id: m.id, side: side === 'confirm' ? null : side } : null)} onType={(side, n) => d.type(m.id, side, n)}
+        confirmLabel={submit.isPending ? 'Sending' : 'Submit'}
+        onConfirm={() => { const x = d.drafts[m.id]; if (x && x.h !== null && x.a !== null) submit.mutate({ match: m.id, home: x.h, away: x.a }, { onSuccess: () => { d.drop([m.id]); d.setEditing(null); } }); }}
       />
-      {d.pending ? (
-        <Row gap={2}>
-          <View style={{ flex: 1 }}><Button small variant="ghost" title="Discard" onPress={d.discard} /></View>
-          <View style={{ flex: 2 }}>
-            <Button small title="Save" disabled={!d.ready.length} loading={submit.isPending} onPress={() => { const p = d.ready[0]; if (p) submit.mutate(p, { onSuccess: () => d.drop([p.match]) }); }} />
-          </View>
-        </Row>
-      ) : null}
       <ErrorText error={submit.error} />
       <Mono size={11.5} color={c.faint} style={{ textAlign: 'center' }}>{when(m.kickoff).toUpperCase()}{stateOf(m, now) === 'open' ? ' · CHANGE IT UNTIL KICK-OFF' : ''}</Mono>
 
       {!started ? (
-        <Card><P muted style={{ fontSize: 13.5 }}>Everyone’s predictions stay hidden until kick-off. Then you’ll see how they called it — and what your mates went for.</P></Card>
+        <Card><P muted style={{ fontSize: 13.5 }}>Everyone’s predictions stay hidden until kick-off. Then you’ll see how they called it, and what your mates went for.</P></Card>
       ) : (
         <>
           <SectionHeader title="How everyone called it" action={s ? <Mono size={11.5} color={c.faint}>{s.total} PREDICTIONS</Mono> : null} />

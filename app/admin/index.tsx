@@ -52,7 +52,7 @@ function AutopilotHealth() {
       <SectionHeader title="Autopilot" action={<Tag label={stale ? 'Not running' : last!.ok ? 'Running' : 'Last run failed'} color={stale || !last!.ok ? c.bad : c.good} />} />
       <Card style={{ gap: space(2) }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET — SET UP supabase/cron.sql'}</Mono>
+          <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET. SET UP supabase/cron.sql'}</Mono>
           {lines.length > 5 ? <Pressable onPress={() => setFull(!full)} hitSlop={8}><Mono size={12} color={c.muted}>{full ? 'LESS' : `ALL ${lines.length}`}</Mono></Pressable> : null}
         </Row>
         {shown.map((l, i) => (
@@ -61,7 +61,7 @@ function AutopilotHealth() {
             <P muted={!/FAILED/i.test(l)} style={{ flex: 1, fontSize: 13, color: /FAILED/i.test(l) ? c.bad : undefined }} numberOfLines={full ? undefined : 2}>{l}</P>
           </Row>
         ))}
-        <P faint style={{ fontSize: 12.5 }}>Runs every 15 minutes: fixtures, scores, points, tables. Clubs and squads refresh twice a day — “Refresh everything” does it now.</P>
+        <P faint style={{ fontSize: 12.5 }}>Syncs every 30 seconds while a game is on, every 5 minutes otherwise: fixtures, scores, points, tables. Clubs and squads refresh twice a day. “Refresh everything” does it now.</P>
         <Row gap={2}>
           <View style={{ flex: 1 }}><Button small variant="secondary" icon="play" title="Run now" loading={run.isPending && !run.variables} onPress={() => run.mutate(false)} /></View>
           <View style={{ flex: 1 }}><Button small variant="ghost" icon="refresh" title="Refresh everything" loading={run.isPending && !!run.variables} onPress={() => run.mutate(true)} /></View>

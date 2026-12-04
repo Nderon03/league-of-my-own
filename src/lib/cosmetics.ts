@@ -6,7 +6,11 @@
  * predictions, like badges): pick something you haven't unlocked and everyone simply sees the
  * default. So it can't be faked through the API. Pure; see __tests__/cosmetics.test.ts.
  */
-export interface Kit { key: string; name: string; colors: [string, string]; accent: string; unlock: number }
+export interface Kit {
+  key: string; name: string; colors: [string, string]; accent: string; unlock: number;
+  /** an animated kit: the colourways it slowly shifts through on your art and your card */
+  cycle?: [string, string][];
+}
 export interface Design { key: string; name: string; unlock: number }
 
 /** unlock = the career level (1–10) that opens it. Colours only: no club's actual kit. */
@@ -14,14 +18,17 @@ export const KITS: Kit[] = [
   { key: 'royal', name: 'Royal Purple', colors: ['#5B1F7A', '#1A0424'], accent: '#00FF85', unlock: 1 },
   { key: 'blood', name: 'Blood Red', colors: ['#D7263D', '#4A0610'], accent: '#FFFFFF', unlock: 1 },
   { key: 'sky', name: 'Sky', colors: ['#6CB4EE', '#123A63'], accent: '#FFFFFF', unlock: 2 },
+  { key: 'heatwave', name: 'Heatwave', colors: ['#FF5A1F', '#4A0A06'], accent: '#FFFFFF', unlock: 3, cycle: [['#FF5A1F', '#4A0A06'], ['#FF2882', '#3A0626'], ['#FFB020', '#5A2A00']] },
   { key: 'claret', name: 'Claret & Blue', colors: ['#7A1E3A', '#2A0612'], accent: '#8FCBF0', unlock: 3 },
   { key: 'tangerine', name: 'Tangerine', colors: ['#FF8A1F', '#5A2600'], accent: '#14031C', unlock: 4 },
   { key: 'forest', name: 'Forest', colors: ['#1E7A46', '#06210F'], accent: '#F5C451', unlock: 5 },
   { key: 'monochrome', name: 'Monochrome', colors: ['#F4F4F6', '#14141A'], accent: '#14141A', unlock: 6 },
   { key: 'midnight', name: 'Midnight Navy', colors: ['#16307A', '#030A24'], accent: '#C9D3E6', unlock: 7 },
+  { key: 'aurora', name: 'Aurora', colors: ['#14B8A6', '#0B1E3F'], accent: '#FFFFFF', unlock: 7, cycle: [['#14B8A6', '#0B1E3F'], ['#9333EA', '#1E0B3F'], ['#16A34A', '#062A1A'], ['#2563EB', '#0A1240']] },
   { key: 'gold', name: 'Golden Boot', colors: ['#F5C451', '#5C410A'], accent: '#14031C', unlock: 8 },
   { key: 'neon', name: 'Neon Nights', colors: ['#FF2882', '#2A0640'], accent: '#00FF85', unlock: 9 },
   { key: 'diamond', name: 'Diamond', colors: ['#DCF4FF', '#3A5A9A'], accent: '#FF2882', unlock: 10 },
+  { key: 'holo', name: 'Holo', colors: ['#7C3AED', '#1E1B4B'], accent: '#FFFFFF', unlock: 10, cycle: [['#7C3AED', '#1E1B4B'], ['#DB2777', '#3B0764'], ['#0891B2', '#172554'], ['#059669', '#2E1065'], ['#D97706', '#4C0519']] },
 ];
 
 /** The DESIGN on whichever art you show (shirt, crest or trophy). Stored as `crest`. */
@@ -40,12 +47,25 @@ export const DESIGNS: Design[] = [
 ];
 
 /** What sits in the middle of the card. */
-export interface CardArt { key: 'shirt' | 'crest' | 'trophy'; name: string; unlock: number }
+export interface CardArt { key: 'shirt' | 'ball' | 'crest' | 'trophy' | 'boot'; name: string; unlock: number }
 export const ARTS: CardArt[] = [
   { key: 'shirt', name: 'Shirt', unlock: 1 },
+  { key: 'ball', name: 'Match ball', unlock: 2 },
   { key: 'crest', name: 'Crest', unlock: 3 },
   { key: 'trophy', name: 'Trophy', unlock: 6 },
+  { key: 'boot', name: 'Golden Boot', unlock: 8 },
 ];
+
+/** The trophy you lift changes with your level: a new piece of silverware every couple of levels. */
+export const TROPHIES: { from: number; name: string }[] = [
+  { from: 1, name: 'The Tankard' },
+  { from: 3, name: 'The Shield' },
+  { from: 5, name: 'Big Ears' },
+  { from: 7, name: 'The Jug' },
+  { from: 9, name: 'The Crown Cup' },
+  { from: 10, name: 'The Star' },
+];
+export const trophyFor = (level: number) => [...TROPHIES].reverse().find((t) => level >= t.from)!;
 
 /** The card's background. */
 export interface Pattern { key: string; name: string; unlock: number }
@@ -53,11 +73,14 @@ export const PATTERNS: Pattern[] = [
   { key: 'pitch', name: 'Mown pitch', unlock: 1 },
   { key: 'net', name: 'Goal net', unlock: 1 },
   { key: 'chalk', name: 'Tactics board', unlock: 2 },
+  { key: 'halftone', name: 'Comic dots', unlock: 2 },
   { key: 'terrace', name: 'Terraces', unlock: 3 },
   { key: 'centre', name: 'Centre circle', unlock: 4 },
   { key: 'scarf', name: 'Scarf bars', unlock: 5 },
+  { key: 'sunburst', name: 'Sunburst', unlock: 6 },
   { key: 'lights', name: 'Floodlights', unlock: 7 },
   { key: 'starball', name: 'Starball', unlock: 8 },
+  { key: 'stadium', name: 'Stadium at night', unlock: 9 },
 ];
 
 /** Something moving on the card. */
@@ -66,10 +89,12 @@ export const EFFECTS: Effect[] = [
   { key: 'none', name: 'None', unlock: 1 },
   { key: 'shimmer', name: 'Shine', unlock: 2 },
   { key: 'rain', name: 'Rainy night', unlock: 3 },
+  { key: 'snow', name: 'Snow game', unlock: 4 },
   { key: 'flares', name: 'Flares', unlock: 5 },
   { key: 'sweep', name: 'Floodlight sweep', unlock: 6 },
   { key: 'confetti', name: 'Ticker tape', unlock: 8 },
   { key: 'fireworks', name: 'Fireworks', unlock: 9 },
+  { key: 'holo', name: 'Holographic', unlock: 10 },
 ];
 
 /** A title under your name: earned with a badge tier (or a level), checked whenever the card is shown. */
@@ -154,6 +179,8 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
     ...PATTERNS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} background` })),
     ...EFFECTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} effect` })),
     ...Object.entries(NUMBER_LEVEL).filter(([, at]) => at > level).map(([n, at]) => ({ at, name: `the number ${n} shirt` })),
+    ...([[3, 'Bronze'], [5, 'Silver'], [7, 'Gold'], [9, 'Platinum'], [10, 'Diamond']] as const).filter(([at]) => at > level).map(([at, n]) => ({ at, name: `the ${n} frame` })),
+    ...TROPHIES.filter((t) => t.from > level).map((t) => ({ at: t.from, name: `${t.name} trophy` })),
   ];
   if (!items.length) return null;
   const at = Math.min(...items.map((i) => i.at));

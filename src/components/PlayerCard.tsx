@@ -10,6 +10,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Mark } from './Logo';
 import { CardEffect, CardPattern } from './CardFx';
 import { Art } from './Art';
+import { Morph } from './Morph';
+import { TierFrame, tierFor } from './TierFrame';
 import type { Look } from '@/lib/cosmetics';
 import { BORDER_COLOR, type LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
@@ -19,10 +21,21 @@ const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 const LIGHT = new Set(['monochrome', 'gold', 'diamond', 'tangerine']);
 
 function KitBackground({ look, width, height }: { look: Look; width: number; height: number }) {
+  if (look.kit.cycle) {
+    return (
+      <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+        <Morph pairs={look.kit.cycle}>{(colors) => <KitFill colors={colors} width={width} height={height} />}</Morph>
+      </View>
+    );
+  }
+  return <View style={{ position: 'absolute', left: 0, top: 0 }}><KitFill colors={look.kit.colors} width={width} height={height} /></View>;
+}
+
+function KitFill({ colors, width, height }: { colors: [string, string]; width: number; height: number }) {
   const id = useSvgId();
-  const [a, b] = look.kit.colors;
+  const [a, b] = colors;
   return (
-    <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
+    <Svg width={width} height={height}>
       <Defs>
         <LinearGradient id={`k${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient>
       </Defs>
@@ -50,6 +63,7 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
   const frame = info.border === 'none' ? 'rgba(255,255,255,0.14)' : BORDER_COLOR[info.border];
   const shadow = light ? { textShadowColor: 'rgba(255,255,255,0.55)', textShadowRadius: 6 } : { textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
   const pad = space(4);
+  const tier = tierFor(info.level, info.legendLaps);
   const artW = Math.round(height * 0.5);
   const nameRoom = width - pad * 2 - artW - space(3);
   const oneLine = Math.min(30, width * 0.075, nameRoom / (Math.max(4, name.length) * 0.62));
@@ -59,11 +73,12 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
     <View
       accessible
       accessibilityLabel={`${name}'s player card. ${info.title}${look.number ? `, number ${look.number}` : ''}${look.tagline ? `. "${look.tagline}"` : ''}`}
-      style={{ width, height, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 3, borderColor: frame }}
+      style={{ width, height, borderRadius: radius.xl, overflow: 'hidden' }}
     >
       <KitBackground look={look} width={width} height={height} />
       <CardPattern look={look} width={width} height={height} />
       <CardEffect look={look} width={width} height={height} />
+      <TierFrame tier={tier} layer="under" width={width} height={height} radius={radius.xl} />
       {look.number ? (
         <Text style={{ position: 'absolute', right: space(3), bottom: -height * 0.12, fontFamily: font.displayHeavy, fontSize: height * 0.62, color: ink, opacity: 0.14 }}>{look.number}</Text>
       ) : null}
@@ -112,6 +127,7 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
           ) : null}
         </View>
       </View>
+      <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />
     </View>
   );
 }

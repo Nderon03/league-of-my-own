@@ -156,7 +156,7 @@ function YourGroups() {
         <Button title="Join group" icon="enter-outline" variant="secondary" onPress={() => run('join')} loading={busy === 'join'} disabled={code.trim().length < 6} />
       </View>
       <ErrorText error={error} />
-      <Text style={st.foot}>You predict once — your scores count in every group you’re in.</Text>
+      <Text style={st.foot}>You predict once. Your scores count in every group you’re in.</Text>
     </View>
   );
 }

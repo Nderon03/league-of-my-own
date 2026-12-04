@@ -104,6 +104,42 @@ export function CardPattern({ look, width, height }: { look: Look; width: number
         </G>
       ) : null}
 
+      {k === 'halftone'
+        ? Array.from({ length: 12 }, (_, row) => Array.from({ length: 24 }, (_, i) => {
+          // comic-book dots, biggest in the top-right corner and fading away
+          const x = (i + (row % 2) * 0.5) * (W / 22);
+          const y = row * (H / 11);
+          const d = Math.hypot((W - x) / W, y / H);
+          const rr = Math.max(0, 3.4 * (1 - d / 1.1));
+          return rr > 0.3 ? <Circle key={`${row}-${i}`} cx={x} cy={y} r={rr} fill={acc} opacity={0.22} /> : null;
+        }))
+        : null}
+      {k === 'sunburst' ? (
+        <G opacity={0.12}>
+          {Array.from({ length: 18 }, (_, i) => {
+            // rays from behind the art, on the left
+            const a0 = (i / 18) * Math.PI * 2;
+            const a1 = a0 + Math.PI / 18;
+            const cx = W * 0.24;
+            const cy = H * 0.55;
+            const R = W * 1.2;
+            return <Polygon key={i} points={`${cx},${cy} ${cx + Math.cos(a0) * R},${cy + Math.sin(a0) * R} ${cx + Math.cos(a1) * R},${cy + Math.sin(a1) * R}`} fill={i % 2 ? acc : '#FFFFFF'} />;
+          })}
+        </G>
+      ) : null}
+      {k === 'stadium' ? (
+        <G>
+          {/* the bowl: tiers of seats, the roof edge and floodlights over a lit pitch */}
+          <Path d={`M0 ${H * 0.46} Q${W / 2} ${H * 0.2} ${W} ${H * 0.46} L${W} ${H} L0 ${H} Z`} fill="#000000" opacity={0.28} />
+          {[0.52, 0.6, 0.68].map((y, i) => <Path key={i} d={`M0 ${H * y} Q${W / 2} ${H * (y - 0.24)} ${W} ${H * y}`} stroke="#FFFFFF" strokeWidth={1} fill="none" opacity={0.14} />)}
+          <Path d={`M0 ${H * 0.36} Q${W / 2} ${H * 0.08} ${W} ${H * 0.36}`} stroke={acc} strokeWidth={2.5} fill="none" opacity={0.45} />
+          {Array.from({ length: 30 }, (_, i) => <Circle key={i} cx={(i / 29) * W} cy={H * 0.36 - Math.sin((i / 29) * Math.PI) * H * 0.14 + 3} r={1.2} fill="#FFFFFF" opacity={0.6} />)}
+          <Path d={`M${W * 0.1} ${H} L${W * 0.3} ${H * 0.74} L${W * 0.7} ${H * 0.74} L${W * 0.9} ${H} Z`} fill="#3FAE5A" opacity={0.22} />
+          <Path d={`M${W * 0.5} ${H * 0.74} L${W * 0.5} ${H}`} stroke="#FFFFFF" strokeWidth={1} opacity={0.3} />
+          {[0.18, 0.82].map((x, i) => <Polygon key={`b${i}`} points={`${W * x - 8},${H * 0.12} ${W * x + 8},${H * 0.12} ${W * 0.5 + (x < 0.5 ? -W * 0.05 : W * 0.05)},${H * 0.9} ${W * 0.5 + (x < 0.5 ? -W * 0.2 : W * 0.2)},${H * 0.9}`} fill={`url(#beam${id})`} opacity={0.5} />)}
+        </G>
+      ) : null}
+
       {/* a soft vignette so text always reads */}
       <Rect x={0} y={H * 0.55} width={W} height={H * 0.45} fill={b} opacity={0.2} />
     </Svg>
@@ -214,6 +250,35 @@ function Sweep({ width, height, reduced }: { width: number; height: number; redu
 }
 
 /** ticker tape: strips of paper fluttering down */
+/** Snow game: soft flakes drifting down. */
+function Flake({ i, width, height }: { i: number; width: number; height: number }) {
+  const t = useLoop(5200 + rand(i, 91) * 4000, rand(i, 92) * 4000);
+  const x0 = rand(i, 93) * width;
+  const s = 2 + rand(i, 94) * 3;
+  const x = t.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [x0, x0 + 8, x0, x0 - 8, x0] });
+  const y = t.interpolate({ inputRange: [0, 1], outputRange: [-8, height + 8] });
+  return <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: s, height: s, borderRadius: s, backgroundColor: '#FFFFFF', opacity: 0.75, transform: [{ translateX: x }, { translateY: y }] }} />;
+}
+
+/** Holographic: a rainbow sheen rolling across the card, like a foil sticker tilted in the light. */
+function Holo({ width, height, reduced }: { width: number; height: number; reduced: boolean }) {
+  const t = useLoop(4200, 600, reduced);
+  const id = useSvgId();
+  const w = width * 1.6;
+  return (
+    <Animated.View style={{ position: 'absolute', top: 0, left: 0, width: w, height, opacity: 0.32, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-w, width] }) }] }}>
+      <Svg width={w} height={height}>
+        <Defs>
+          <LinearGradient id={`holo${id}`} x1="0" y1="0" x2="1" y2="0.35">
+            {['#FF6EC7', '#FDE68A', '#86EFAC', '#67E8F9', '#A78BFA', '#FF6EC7'].map((col, i) => <Stop key={i} offset={`${0.1 + i * 0.16}`} stopColor={col} stopOpacity={i === 0 || i === 5 ? 0 : 0.9} />)}
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={height} fill={`url(#holo${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 function Tape({ i, width, height, colors }: { i: number; width: number; height: number; colors: string[] }) {
   const t = useLoop(1500 + rand(i) * 1200, rand(i, 71) * 1500);
   const x0 = rand(i, 72) * width;
@@ -226,13 +291,15 @@ function Tape({ i, width, height, colors }: { i: number; width: number; height: 
 export function CardEffect({ look, width, height }: { look: Look; width: number; height: number }) {
   const reduced = useReducedMotion();
   const k = look.effect.key;
-  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'confetti' ? 26 : k === 'fireworks' ? 3 : k === 'flares' ? 9 : 0 }, (_, i) => i), [k]);
+  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'snow' ? 26 : k === 'confetti' ? 26 : k === 'fireworks' ? 3 : k === 'flares' ? 9 : 0 }, (_, i) => i), [k]);
   if (k === 'none') return null;
   const tape = [look.kit.accent, look.kit.colors[0], '#FFFFFF', c.gold];
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }}>
       {k === 'shimmer' ? <Shimmer width={width} height={height} reduced={reduced} /> : null}
       {k === 'sweep' ? <Sweep width={width} height={height} reduced={reduced} /> : null}
+      {k === 'holo' ? <Holo width={width} height={height} reduced={reduced} /> : null}
+      {k === 'snow' && !reduced ? items.map((i) => <Flake key={i} i={i} width={width} height={height} />) : null}
       {k === 'rain' && !reduced ? items.map((i) => <Drop key={i} i={i} width={width} height={height} reduced={reduced} />) : null}
       {k === 'flares' && !reduced ? items.map((i) => <Flare key={i} i={i} width={width} height={height} color={look.kit.accent} />) : null}
       {k === 'confetti' && !reduced ? items.map((i) => <Tape key={i} i={i} width={width} height={height} colors={tape} />) : null}

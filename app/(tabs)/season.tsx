@@ -175,7 +175,7 @@ function CategoryCard({ cat, comp, picks, answers, everyone, locked, teams, play
         })}
       </View>
       {answers ? (
-        <Text style={st.answer}>The answer: {answers.map(nameOf).join(', ') || '—'}</Text>
+        <Text style={st.answer}>The answer: {answers.map(nameOf).join(', ') || '-'}</Text>
       ) : popular.length ? (
         <Text style={st.answer}>Most picked: {popular.map((x) => `${nameOf(x.id)} ${x.pct}%`).join(' · ')}</Text>
       ) : null}

@@ -1,4 +1,6 @@
-// LEAGUE OF MY OWN Autopilot: runs every 5 minutes (see supabase/cron.sql). Every step is safe to repeat.
+// LEAGUE OF MY OWN Autopilot: called every 30 seconds (see supabase/cron.sql). While a game is on, or about
+// to be, it syncs on every call so live scores are never more than about half a minute old; otherwise it
+// syncs every 5 minutes and the other calls return straight away. Every step is safe to repeat.
 //
 //  1. Competitions: season dates and the current matchday               (every 6 hours)
 //  2. Teams:        clubs, colours and squads (for season predictions)   (every 12 hours)
@@ -27,6 +29,21 @@ const token = Deno.env.get('FOOTBALL_DATA_TOKEN') ?? '';
 const LOCK_DAY: Record<number, string> = { 2026: '2027-01-01' };
 const HOUR = 3_600_000;
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+/**
+ * Sync on this call? Yes while a game is on or about to be (kick-off from 10 minutes from now back to
+ * 2.5 hours ago, or still marked live), else only if the last sync was 5 minutes or more ago.
+ */
+async function busy(db: Db, now: number): Promise<boolean> {
+  const from = new Date(now - 150 * 60_000).toISOString();
+  const to = new Date(now + 10 * 60_000).toISOString();
+  const { count: soon } = await db.from('matches').select('id', { count: 'exact', head: true }).gte('kickoff', from).lte('kickoff', to);
+  if (soon) return true;
+  const { count: on } = await db.from('matches').select('id', { count: 'exact', head: true }).in('status', ['IN_PLAY', 'PAUSED']);
+  if (on) return true;
+  const { data: last } = await db.from('autopilot_runs').select('ran_at').order('ran_at', { ascending: false }).limit(1).maybeSingle();
+  return !last || now - Date.parse(last.ran_at) >= 5 * 60_000 - 15_000;
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
@@ -41,9 +58,11 @@ Deno.serve(async (req) => {
   }
   const log: string[] = [];
   try {
+    if (!body.force && !(await busy(db, Date.now()))) return json({ ok: true, skipped: true });
     if (!token) throw new Error('FOOTBALL_DATA_TOKEN is not set (Supabase → Edge Functions → Secrets)');
     await run(db, Date.now(), log, !!body.force);
     await db.from('autopilot_runs').insert({ ok: true, log });
+    await db.from('autopilot_runs').delete().lt('ran_at', new Date(Date.now() - 3 * 24 * HOUR).toISOString());
     return json({ ok: true, log });
   } catch (e) {
     log.push(`FAILED: ${String((e as Error).message ?? e)}`);

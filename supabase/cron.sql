@@ -2,7 +2,8 @@
 -- LEAGUE OF MY OWN shares the project with GRAND PIX, so it reuses the key and URL already in the
 -- Vault — nothing to paste. (Check they're there: select name from vault.secrets;)
 
--- Run the Autopilot every 5 minutes (live scores; the feed allows 10 requests a minute, a run uses 2).
+-- Call the Autopilot every 30 seconds. It only syncs that often while a game is on (2 requests a call,
+-- the feed allows 10 a minute); otherwise it syncs every 5 minutes and returns straight away.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
@@ -10,7 +11,7 @@ select cron.unschedule(jobname) from cron.job where jobname = 'lomo-autopilot';
 
 select cron.schedule(
   'lomo-autopilot',
-  '*/5 * * * *',
+  '30 seconds',
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_url') || '/functions/v1/lomo-autopilot',

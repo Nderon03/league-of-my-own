@@ -93,7 +93,7 @@ export default function Friends() {
       <View style={{ gap: space(2) }}>
         <SectionHeader title="Friends" action={<P faint style={{ fontSize: 12 }}>{f.friends.length}</P>} />
         {f.friends.length === 0 ? (
-          <Empty icon="people-outline" title="No friends yet" body="Search for someone above, or tap Add friend on anyone's player card — from a table or a group." />
+          <Empty icon="people-outline" title="No friends yet" body="Search for someone above, or tap Add friend on anyone's player card, from a table or a group." />
         ) : (
           <Card style={{ paddingVertical: space(1) }}>
             {f.friends.map((id) => person(id, <Ionicons name="chevron-forward" size={16} color={c.faint} />))}

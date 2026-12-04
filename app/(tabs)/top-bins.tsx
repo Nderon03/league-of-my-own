@@ -48,6 +48,11 @@ export default function TopBins() {
   const [width, setWidth] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const t = today.data;
+  // while a shot's on, the goal shrinks and the page keeps it in view: you see the question, the four
+  // answers and the ball go in (or off the bar) without scrolling
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const goalY = useRef(0);
+  const toGoal = () => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, goalY.current - space(2)), animated: true }), 150);
 
   // Came back to a question that's still on the clock: carry on where you were.
   useEffect(() => {
@@ -62,6 +67,7 @@ export default function TopBins() {
   const current = taken?.live ?? live;
   const comp = current?.comp ?? (viewing ? t?.shots.find((x) => x.slot === viewing)?.comp : next?.comp) ?? 'PL';
   const theme = COMP_THEME[comp];
+  const inPlay = !!live || !!taken;
 
   async function take(s: Shot) {
     buzz('tap');
@@ -69,11 +75,13 @@ export default function TopBins() {
     const k = await kickoff.mutateAsync(s.slot).catch(() => null);
     if (!k) return;
     setLive({ slot: k.slot, difficulty: k.difficulty, category: k.category, comp: k.comp, prompt: k.prompt, options: k.options, deadline: Date.now() + (Date.parse(k.ends_at) - Date.parse(k.now)) });
+    toGoal();
   }
 
   async function shoot(choice: number | null) {
     if (!live || answer.isPending) return;
     const l = live;
+    toGoal();
     const r = await answer.mutateAsync({ slot: l.slot, choice }).catch(() => null);
     if (!r) { setLive(null); today.refetch(); return; }
     buzz(r.correct ? 'good' : 'bad');
@@ -93,6 +101,7 @@ export default function TopBins() {
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <ScrollView
+        ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries({ queryKey: ['tb-today'] }); await qc.invalidateQueries({ queryKey: ['tb-board'] }); setRefreshing(false); }} tintColor="#FFFFFF" />}
@@ -100,14 +109,14 @@ export default function TopBins() {
         <View style={{ gap: 2 }}>
           <Text style={st.kicker}>DAILY QUIZ{t ? ` · ${t.players} PLAYING TODAY` : ''}</Text>
           <Text style={st.title} accessibilityRole="header">TOP <Text style={{ color: c.primary }}>BINS</Text></Text>
-          <Text style={st.sub}>Ten shots, 15 seconds each. Right answer: top bins. Wrong: off the bar. Be quick and keep a run going for more.</Text>
+          {inPlay ? null : <Text style={st.sub}>Ten shots, 15 seconds each. Right answer: top bins. Wrong: off the bar. Be quick and keep a run going for more.</Text>}
         </View>
 
         {today.isError ? <LoadError error={today.error} onRetry={() => today.refetch()} /> : null}
         {t ? <ShotStrip shots={t.shots} current={current?.slot ?? viewing ?? next?.slot} onPick={(n) => { if (!live && !taken) setViewing(t.shots.find((x) => x.slot === n)?.state === 'done' ? (viewing === n ? null : n) : null); }} /> : <View style={{ height: 56 }} />}
 
-        <View onLayout={(e) => setWidth(Math.min(460, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
-          {width ? <GoalShot width={width} shot={shot} outcome={outcome} accent={theme.accent} onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))} /> : null}
+        <View onLayout={(e) => { goalY.current = e.nativeEvent.layout.y; setWidth(Math.min(460, e.nativeEvent.layout.width)); }} style={{ alignItems: 'center' }}>
+          {width ? <GoalShot width={inPlay ? Math.round(width * 0.62) : width} shot={shot} outcome={outcome} accent={theme.accent} onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))} /> : null}
           {taken?.landed ? <Verdict result={taken.result} /> : null}
         </View>
 

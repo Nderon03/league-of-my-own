@@ -1,15 +1,17 @@
 /**
- * Scores you've typed but not saved yet. Nothing goes to the server until you press Save, so you
- * can fill in a whole matchday and send it in one go (or bin it).
+ * Scores you've typed but not sent yet. Type a score, tick Confirm on that card, then Submit sends
+ * every confirmed score in one go. Nothing reaches the server until Submit.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { Prediction } from '@/lib/types';
 
-export interface Draft { h: number | null; a: number | null }
+/** `ok`: you've ticked Confirm on it */
+export interface Draft { h: number | null; a: number | null; ok?: boolean }
 export type Side = 'h' | 'a';
-export interface Editing { id: number; side: Side }
+/** side null: the card is open with no box picked (the Confirm button is showing) */
+export interface Editing { id: number; side: Side | null }
 
-export const complete = (d: Draft | undefined): d is { h: number; a: number } => !!d && d.h !== null && d.a !== null;
+export const complete = (d: Draft | undefined): d is { h: number; a: number; ok?: boolean } => !!d && d.h !== null && d.a !== null;
 
 /** Pure: the drafts after typing `n` into one box, and which box to jump to next. */
 export function typeGoal(
@@ -17,14 +19,21 @@ export function typeGoal(
 ): { drafts: Record<number, Draft>; next: Editing | null } {
   const s = saved?.get(id);
   const cur = drafts[id] ?? (s ? { h: s.home, a: s.away } : { h: null, a: null });
-  const d = { ...cur, [side]: n };
+  const d: Draft = { h: cur.h, a: cur.a, [side]: n };
   const out = { ...drafts };
-  // back to what's saved: nothing to save
+  // back to what's saved: nothing to send
   if (s && d.h === s.home && d.a === s.away) delete out[id];
   else out[id] = d;
-  // home then away; then done (or back to home if it's still empty)
-  const next: Editing | null = side === 'h' ? { id, side: 'a' } : d.h === null ? { id, side: 'h' } : null;
+  // home then away; then the Confirm button (or back to home if it's still empty)
+  const next: Editing = side === 'h' && d.a === null ? { id, side: 'a' } : d.h === null ? { id, side: 'h' } : side === 'h' ? { id, side: 'a' } : { id, side: null };
   return { drafts: out, next };
+}
+
+/** Pure: tick Confirm on a finished score. */
+export function confirmDraft(drafts: Record<number, Draft>, id: number): Record<number, Draft> {
+  const d = drafts[id];
+  if (!complete(d)) return drafts;
+  return { ...drafts, [id]: { ...d, ok: true } };
 }
 
 export function useScoreDrafts(saved: Map<number, Prediction> | undefined) {
@@ -38,10 +47,14 @@ export function useScoreDrafts(saved: Map<number, Prediction> | undefined) {
       return r.drafts;
     });
   }, [saved]);
+  const confirm = useCallback((id: number) => { setDrafts((ds) => confirmDraft(ds, id)); setEditing(null); }, []);
 
-  const ready = useMemo(() => Object.entries(drafts).filter(([, d]) => complete(d)).map(([id, d]) => ({ match: Number(id), home: d.h!, away: d.a! })), [drafts]);
+  /** confirmed, ready to submit */
+  const ready = useMemo(() => Object.entries(drafts).filter(([, d]) => complete(d) && d.ok).map(([id, d]) => ({ match: Number(id), home: d.h!, away: d.a! })), [drafts]);
+  /** typed but not ticked yet */
+  const unconfirmed = Object.values(drafts).filter((d) => !d.ok).length;
   const drop = useCallback((ids: number[]) => setDrafts((ds) => { const o = { ...ds }; ids.forEach((i) => delete o[i]); return o; }), []);
   const discard = useCallback(() => { setDrafts({}); setEditing(null); }, []);
 
-  return { drafts, editing, setEditing, type, ready, pending: Object.keys(drafts).length, drop, discard };
+  return { drafts, editing, setEditing, type, confirm, ready, unconfirmed, pending: Object.keys(drafts).length, drop, discard };
 }

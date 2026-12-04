@@ -1,5 +1,6 @@
 /**
- * MATCHDAY: every fixture in the round (swipe for the next one), type your scores, then Save.
+ * MATCHDAY: every fixture in the round (swipe for the next one). Call a score, tick Confirm on it,
+ * then Submit sends all the confirmed ones at once.
  * Premier League under purple skies, the Champions League under the stars.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -120,7 +121,7 @@ export default function MatchdayScreen() {
     d.drop(done);
     setSaving(false);
     if (failed) setSaveError(failed);
-    if (done.length) { setToast(`${done.length} saved`); setTimeout(() => setToast(null), 1800); }
+    if (done.length) { setToast(`${done.length} submitted`); setTimeout(() => setToast(null), 1800); }
   };
 
   const [refreshing, setRefreshing] = useState(false);
@@ -130,7 +131,6 @@ export default function MatchdayScreen() {
     setRefreshing(false);
   };
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const halfDone = d.pending - d.ready.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
@@ -184,9 +184,10 @@ export default function MatchdayScreen() {
                       stars={comp === 'CL'}
                       accent={theme.accent}
                       draft={d.drafts[m.id]}
-                      editing={d.editing?.id === m.id ? d.editing.side : null}
-                      onEdit={(side) => { if (side) hintDone(); d.setEditing(side ? { id: m.id, side } : null); }}
+                      editing={d.editing?.id === m.id ? d.editing.side ?? 'confirm' : null}
+                      onEdit={(side) => { if (side) hintDone(); d.setEditing(side ? { id: m.id, side: side === 'confirm' ? null : side } : null); }}
                       onType={(side, n) => d.type(m.id, side, n)}
+                      onConfirm={() => d.confirm(m.id)}
                       onOpen={() => { if (Date.now() - swipedAt.current > 400) router.push(`/match/${m.id}`); }}
                       mates={mates.get(m.id)}
                     />
@@ -216,14 +217,14 @@ export default function MatchdayScreen() {
             {d.pending ? (
               <>
                 <View style={{ flex: 1 }}>
-                  <Text style={st.saveTitle}>{d.ready.length ? `${d.ready.length} to save` : 'Finish the score'}</Text>
-                  <Text style={st.saveSub} numberOfLines={1}>{saveError ? saveError.message : halfDone ? `${halfDone} still needs the other side` : 'Change them any time before kick-off'}</Text>
+                  <Text style={st.saveTitle}>{d.ready.length ? `${d.ready.length} confirmed` : 'Tick Confirm on each score'}</Text>
+                  <Text style={st.saveSub} numberOfLines={1}>{saveError ? saveError.message : d.unconfirmed ? `${d.unconfirmed} not confirmed yet` : 'Submit before kick-off'}</Text>
                 </View>
                 <Pressable onPress={d.discard} hitSlop={8} accessibilityRole="button" style={st.discard}>
                   <Text style={st.discardText}>Discard</Text>
                 </Pressable>
                 <Pressable onPress={save} disabled={!d.ready.length || saving} accessibilityRole="button" style={({ pressed }) => [st.saveBtn, { backgroundColor: theme.accent, opacity: !d.ready.length ? 0.4 : 1 }, pressed && { transform: [{ scale: 0.97 }] }]}>
-                  {saving ? <ActivityIndicator color={theme.onAccent} /> : <Text style={[st.saveBtnText, { color: theme.onAccent }]}>Save</Text>}
+                  {saving ? <ActivityIndicator color={theme.onAccent} /> : <Text style={[st.saveBtnText, { color: theme.onAccent }]}>{d.ready.length > 1 ? `Submit ${d.ready.length}` : 'Submit'}</Text>}
                 </Pressable>
               </>
             ) : (
@@ -346,7 +347,7 @@ function Hint({ accent }: { accent: string }) {
   }, [bob]);
   return (
     <Animated.View style={[st.hint, { backgroundColor: accent, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }]}>
-      <Text style={st.hintText}>Tap a box to call the score, then Save</Text>
+      <Text style={st.hintText}>Tap a game, call the score, tick Confirm</Text>
       <Ionicons name="arrow-down" size={14} color={c.onPrimary} />
     </Animated.View>
   );

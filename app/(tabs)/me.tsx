@@ -126,7 +126,7 @@ export default function Me() {
             );
           })}
         </View>
-        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile — up to three.</P>
+        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile (up to three).</P>
       </View>
 
       <View style={{ gap: space(3) }}>

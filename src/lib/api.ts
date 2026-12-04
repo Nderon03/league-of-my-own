@@ -3,25 +3,25 @@ import { isDemo } from './env';
 import { demoQuery, demoRpc } from '@/demo/server';
 
 const FRIENDLY: Record<string, string> = {
-  locked: 'Too late — that one has kicked off.',
+  locked: 'Too late. That one has kicked off.',
   teams_unknown: 'The teams for this one aren’t known yet.',
   invalid_score: 'Scores go from 0 to 20.',
   invalid_choice: 'That pick isn’t allowed here.',
   invalid_slot: 'That slot doesn’t exist.',
-  no_such_match: 'That match has gone — pull down to refresh.',
-  no_such_category: 'That prediction has gone — pull down to refresh.',
+  no_such_match: 'That match has gone. Pull down to refresh.',
+  no_such_category: 'That prediction has gone. Pull down to refresh.',
   invalid_code: 'That invite code does not exist.',
   too_many_groups: 'You’re in the maximum number of groups.',
   group_full: 'That group is full.',
   not_signed_in: 'Please sign in again.',
   host_only: 'Only the group’s host can do that.',
   not_a_member: 'You’re not in that group.',
-  too_many_requests: 'Easy tiger — try again in a minute.',
-  invalid_name: 'That name won’t work — try another.',
+  too_many_requests: 'Easy tiger. Try again in a minute.',
+  invalid_name: 'That name won’t work. Try another.',
   out_of_order: 'Take the shots in order.',
   not_started: 'That shot hasn’t been taken yet.',
   already_answered: 'You’ve already taken that shot.',
-  question_not_found: 'Today’s TOP BINS is still being set up — pull down to refresh.',
+  question_not_found: 'Today’s TOP BINS is still being set up. Pull down to refresh.',
   admins_only: 'Only the gaffer can do that.',
 };
 
