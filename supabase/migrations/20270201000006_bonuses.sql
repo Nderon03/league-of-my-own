@@ -231,9 +231,11 @@ begin
 end $$;
 
 -- The leaderboard, now with bonus points (included in points).
+-- citext lives in extensions locally and in public in the shared project
+set search_path = lomo, extensions, public;
 drop function if exists lomo.leaderboard(text, uuid, int);
 create function lomo.leaderboard(p_competition text, p_group uuid default null, p_matchday int default null)
-returns table (user_id uuid, display_name text, username extensions.citext, points bigint, match_points bigint, season_points bigint,
+returns table (user_id uuid, display_name text, username citext, points bigint, match_points bigint, season_points bigint,
                exact bigint, results bigint, predicted bigint, bonus_points bigint)
 language plpgsql stable security definer set search_path = lomo, extensions, public as $$
 declare v_season int := (select season from lomo.competitions where id = p_competition);
