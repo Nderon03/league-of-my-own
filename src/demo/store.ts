@@ -128,7 +128,6 @@ export { id as newId };
 
 // ── bonuses: table positions on upcoming matches, a derby, a bold call ─────────────────────────
 db.derbies = [];
-db.live_calls = [];
 {
   const upcoming = db.matches.filter((m) => m.competition_id === 'PL' && Date.parse(m.kickoff as string) > now && m.home_team_id != null).slice(0, 10);
   upcoming.forEach((m, i) => { m.home_rank = [17, 3, 9, 14, 2, 11, 19, 6, 8, 12][i]; m.away_rank = [2, 6, 10, 4, 15, 12, 1, 7, 18, 5][i]; });

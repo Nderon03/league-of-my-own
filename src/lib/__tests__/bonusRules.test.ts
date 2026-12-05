@@ -1,4 +1,4 @@
-import { bonusLines, bonusTotal, derbyKey, liveCallOpen, secondHalf, upsetPoints, upsetPreview } from '../bonusRules';
+import { bonusLines, bonusTotal, derbyKey, upsetPoints, upsetPreview } from '../bonusRules';
 
 describe('bonus rules (as the database works them out)', () => {
   it('upset points match lomo.upset_points', () => {
@@ -18,20 +18,9 @@ describe('bonus rules (as the database works them out)', () => {
   });
 
   it('adds up and describes bonuses', () => {
-    const b = { match_id: 1, base: 5, rarity: 3, derby: 5, club: 0, upset: 2, half_time: 2 };
-    expect(bonusTotal(b)).toBe(12);
-    expect(bonusLines(b)).toEqual(['+3 rarity', '+5 derby', '+2 upset', '+2 half-time call']);
+    const b = { match_id: 1, base: 5, rarity: 3, derby: 5, club: 0, upset: 2 };
+    expect(bonusTotal(b)).toBe(10);
+    expect(bonusLines(b)).toEqual(['+3 rarity', '+5 derby', '+2 upset']);
     expect(bonusTotal(undefined)).toBe(0);
-  });
-
-  it('second half winner and the half-time window', () => {
-    expect(secondHalf(1, 2, 1, 0)).toBe('away');
-    expect(secondHalf(2, 2, 1, 1)).toBe('level');
-    expect(secondHalf(2, 2, null, 1)).toBeNull();
-    const k = Date.parse('2027-01-01T15:00:00Z');
-    const m = { status: 'PAUSED', kickoff: '2027-01-01T15:00:00Z' };
-    expect(liveCallOpen(m, k + 48 * 60_000)).toBe(true);
-    expect(liveCallOpen(m, k + 60 * 60_000)).toBe(false);
-    expect(liveCallOpen({ ...m, status: 'IN_PLAY' }, k + 48 * 60_000)).toBe(false);
   });
 });

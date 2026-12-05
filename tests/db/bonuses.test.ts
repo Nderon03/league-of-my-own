@@ -10,7 +10,7 @@ async function group(host: string, members: string[]) {
 }
 const predict = (u: string, m: number, h: number, a: number) => as(u, () => sql('select submit_prediction($1, $2, $3)', [m, h, a]));
 const bonuses = async (u: string, g: string, m: number) =>
-  (await as(u, () => sql('select user_id, base, rarity, derby, club, upset, half_time from pick_bonuses($1, $2) where match_id = $3', ['PL', g, m]))).rows;
+  (await as(u, () => sql('select user_id, base, rarity, derby, club, upset from pick_bonuses($1, $2) where match_id = $3', ['PL', g, m]))).rows;
 
 describe('bonus points', () => {
   it('upset and rarity helpers', async () => {
@@ -36,7 +36,7 @@ describe('bonus points', () => {
     const rows = await bonuses(u1, g, m);
     const me = rows.find((r) => r.user_id === u1)!;
     // 1 of 5 called it: rarity 3; derby doubles the 5; club doubles it again; 14th beat 3rd: upset 2
-    expect(me).toMatchObject({ base: 5, rarity: 3, derby: 5, club: 5, upset: 2, half_time: 0 });
+    expect(me).toMatchObject({ base: 5, rarity: 3, derby: 5, club: 5, upset: 2 });
     expect(rows.find((r) => r.user_id === u2)).toMatchObject({ base: 0, rarity: 0, derby: 0, club: 0, upset: 0 });
     const table = (await as(u1, () => sql('select user_id, points::int, bonus_points::int from leaderboard($1, $2)', ['PL', g]))).rows;
     expect(table[0]).toEqual({ user_id: u1, points: 20, bonus_points: 15 });
@@ -51,26 +51,6 @@ describe('bonus points', () => {
     expect((await as(u, () => sql('select team_id from my_club()'))).rows[0].team_id).toBe(z);
     expect((await sql('select club_at($1, now()) t', [u])).rows[0].t).toBe(z);
     expect((await sql('select club_at($1, (select kickoff from matches where id = $2)) t', [u, m])).rows[0].t).toBe(null);
-  });
-
-  it('half-time calls: open only in the break, 2 points for the right second half', async () => {
-    const [h, a] = [await team('Halfers'), await team('Breakers')];
-    const m = await match(h, a, 30);
-    const [u, v] = [await user('ht1'), await user('ht2')];
-    const g = await group(u, [v]);
-    expect(await errorOf(as(u, () => sql(`select make_live_call($1, 'away')`, [m])))).toMatch(/call_closed/);
-    await sql(`update matches set kickoff = now() - interval '48 minutes', status = 'PAUSED', live_home = 1, live_away = 0 where id = $1`, [m]);
-    await as(u, () => sql(`select make_live_call($1, 'away')`, [m]));
-    await as(v, () => sql(`select make_live_call($1, 'home')`, [m]));
-    expect(await errorOf(as(u, () => sql(`select make_live_call($1, 'sideways')`, [m])))).toMatch(/invalid_call/);
-    await sql(`update matches set kickoff = now() - interval '61 minutes' where id = $1`, [m]);
-    expect(await errorOf(as(u, () => sql(`select make_live_call($1, 'level')`, [m])))).toMatch(/call_closed/);
-    await finish(m, 1, 2);
-    await sql('update matches set ht_home = 1, ht_away = 0 where id = $1', [m]);
-    const rows = await bonuses(u, g, m);
-    expect(rows.find((r) => r.user_id === u)).toMatchObject({ half_time: 2, base: 0 });
-    expect(rows.find((r) => r.user_id === v)).toMatchObject({ half_time: 0 });
-    expect(await errorOf(as(u, () => sql(`insert into live_calls (user_id, match_id, call) values ($1, $2, 'home')`, [u, m])))).toMatch(/permission denied/);
   });
 
   it('one bold call per round, before kick-off, on a match you predicted', async () => {

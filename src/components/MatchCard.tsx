@@ -73,7 +73,7 @@ export interface MatchCardProps {
   accent?: string;
   /** friends' and group-mates' picks, once it's kicked off */
   mates?: MatePick[];
-  /** bonuses, bold call, half-time call (under the card) */
+  /** bonuses and bold call (under the card) */
   extras?: React.ReactNode;
 }
 

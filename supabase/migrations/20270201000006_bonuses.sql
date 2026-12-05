@@ -3,14 +3,11 @@
 --  * Derby: double points on a derby.
 --  * Your club: double points on your club's games (you never lose points for it).
 --  * Upset: the right result when the winner sat well below the loser in the table at kick-off.
---  * Half-time calls: at half-time, call who wins the second half. 2 points if right.
 -- Plus bold calls: one per matchday, a pick you put your name to (the receipt is the reward).
 -- Additive: new columns, tables and functions; the leaderboard gains a bonus column.
 
 -- ── match data the bonuses need ─────────────────────────────────────────────────────────────
 alter table lomo.matches
-  add column if not exists ht_home int check (ht_home between 0 and 30),
-  add column if not exists ht_away int check (ht_away between 0 and 30),
   -- league positions as they stood before kick-off (frozen once the match starts)
   add column if not exists home_rank int check (home_rank between 1 and 60),
   add column if not exists away_rank int check (away_rank between 1 and 60);
@@ -113,51 +110,6 @@ language sql immutable as $$
               when same::numeric / total < 0.5 then 1 else 0 end
 $$;
 
--- ── half-time calls ─────────────────────────────────────────────────────────────────────────
-create table if not exists lomo.live_calls (
-  user_id uuid not null references lomo.profiles (id) on delete cascade,
-  match_id int not null references lomo.matches (id) on delete cascade,
-  kind text not null default 'second_half' check (kind in ('second_half')),
-  call text not null check (call in ('home', 'away', 'level')),
-  made_at timestamptz not null default now(),
-  primary key (user_id, match_id, kind)
-);
-create index if not exists live_calls_match on lomo.live_calls (match_id);
-alter table lomo.live_calls enable row level security;
-revoke all on lomo.live_calls from anon, authenticated;
-grant select on lomo.live_calls to authenticated;
-grant all on lomo.live_calls to service_role;
-drop policy if exists live_calls_read on lomo.live_calls;
-create policy live_calls_read on lomo.live_calls for select to authenticated using (true);
-
--- Open at half-time only, and never past kick-off + 60 minutes (the second half can't start sooner).
-create or replace function lomo.live_call_open(m lomo.matches) returns boolean
-language sql stable as $$
-  select m.status = 'PAUSED' and now() >= m.kickoff + interval '40 minutes' and now() < m.kickoff + interval '60 minutes'
-$$;
-
-create or replace function lomo.make_live_call(p_match int, p_call text) returns void
-language plpgsql security definer set search_path = lomo, extensions, public as $$
-declare m lomo.matches;
-begin
-  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
-  select * into m from lomo.matches where id = p_match;
-  if m.id is null then raise exception 'no_such_match' using errcode = 'P0002'; end if;
-  if not lomo.live_call_open(m) then raise exception 'call_closed' using errcode = 'P0001', hint = 'Half-time calls are open during the break only.'; end if;
-  if p_call not in ('home', 'away', 'level') then raise exception 'invalid_call' using errcode = '22023'; end if;
-  insert into lomo.live_calls (user_id, match_id, kind, call) values (auth.uid(), p_match, 'second_half', p_call)
-  on conflict (user_id, match_id, kind) do update set call = excluded.call, made_at = now();
-end $$;
-
--- Who won the second half: 'home', 'away' or 'level' (null until there's a half-time and a final score).
-create or replace function lomo.second_half(m lomo.matches) returns text
-language sql immutable as $$
-  select case when not lomo.match_final(m) or m.ht_home is null or m.ht_away is null then null
-              when (m.home_goals - m.ht_home) > (m.away_goals - m.ht_away) then 'home'
-              when (m.home_goals - m.ht_home) < (m.away_goals - m.ht_away) then 'away'
-              else 'level' end
-$$;
-
 -- ── bold calls ──────────────────────────────────────────────────────────────────────────────
 alter table lomo.predictions add column if not exists bold boolean not null default false;
 
@@ -189,7 +141,7 @@ end $$;
 -- ── every bonus, per prediction ─────────────────────────────────────────────────────────────
 -- For everyone (p_group null) or a group; a season or one matchday. Finished matches only.
 create or replace function lomo.pick_bonuses(p_competition text, p_group uuid default null, p_matchday int default null)
-returns table (user_id uuid, match_id int, base int, rarity int, derby int, club int, upset int, half_time int)
+returns table (user_id uuid, match_id int, base int, rarity int, derby int, club int, upset int)
 language plpgsql stable security definer set search_path = lomo, extensions, public as $$
 declare v_season int := (select season from lomo.competitions where id = p_competition);
 begin
@@ -212,11 +164,6 @@ begin
     split as (
       select pr.mid, pr.side, count(*) as n_side, sum(count(*)) over (partition by pr.mid) as n_all from pr group by pr.mid, pr.side
     ),
-    ht as (
-      select c.user_id, c.match_id as mid, case when c.call = lomo.second_half(m) then 2 else 0 end as pts
-      from lomo.live_calls c join fm m on m.id = c.match_id
-      where c.user_id in (select id from players) and lomo.second_half(m) is not null
-    ),
     picks as (
       select pr.user_id, pr.mid, pr.pts as base,
              case when pr.pts > 0 then lomo.rarity_points(s.n_side, s.n_all::bigint) else 0 end as rarity,
@@ -225,9 +172,7 @@ begin
              case when pr.pts > 0 then lomo.upset_points(pr.home_goals, pr.away_goals, pr.home_rank, pr.away_rank) else 0 end as upset
       from pr join split s on s.mid = pr.mid and s.side = pr.side
     )
-    select coalesce(p.user_id, h.user_id), coalesce(p.mid, h.mid),
-           coalesce(p.base, 0), coalesce(p.rarity, 0), coalesce(p.derby, 0), coalesce(p.club, 0), coalesce(p.upset, 0), coalesce(h.pts, 0)
-    from picks p full join ht h on h.user_id = p.user_id and h.mid = p.mid;
+    select p.user_id, p.mid, p.base, p.rarity, p.derby, p.club, p.upset from picks p;
 end $$;
 
 -- The leaderboard, now with bonus points (included in points).
@@ -267,7 +212,7 @@ begin
       group by s.user_id
     ),
     bp as (
-      select b.user_id, sum(b.rarity + b.derby + b.club + b.upset + b.half_time) as pts
+      select b.user_id, sum(b.rarity + b.derby + b.club + b.upset) as pts
       from lomo.pick_bonuses(p_competition, p_group, p_matchday) b group by b.user_id
     )
     select p.id, p.display_name, p.username,
@@ -295,7 +240,7 @@ $$;
 
 revoke execute on function lomo.set_team_ranks(text, jsonb), lomo.track_club(), lomo.club_at(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function lomo.set_team_ranks(text, jsonb) to service_role;
-revoke execute on function lomo.make_live_call(int, text), lomo.set_bold(int, boolean), lomo.my_club(), lomo.pick_bonuses(text, uuid, int), lomo.leaderboard(text, uuid, int) from public, anon;
-grant execute on function lomo.make_live_call(int, text), lomo.set_bold(int, boolean), lomo.my_club(), lomo.pick_bonuses(text, uuid, int), lomo.leaderboard(text, uuid, int),
-  lomo.is_derby(int, int), lomo.upset_points(int, int, int, int), lomo.rarity_points(bigint, bigint), lomo.second_half(lomo.matches), lomo.live_call_open(lomo.matches)
+revoke execute on function lomo.set_bold(int, boolean), lomo.my_club(), lomo.pick_bonuses(text, uuid, int), lomo.leaderboard(text, uuid, int) from public, anon;
+grant execute on function lomo.set_bold(int, boolean), lomo.my_club(), lomo.pick_bonuses(text, uuid, int), lomo.leaderboard(text, uuid, int),
+  lomo.is_derby(int, int), lomo.upset_points(int, int, int, int), lomo.rarity_points(bigint, bigint)
   to authenticated, service_role;

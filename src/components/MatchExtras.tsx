@@ -1,13 +1,11 @@
 /**
  * The strip under a match card: derby and your-club doubles, the upset meter, your bold call,
- * the half-time call while it's open, and the bonuses you got once it's over (with a receipt for
- * a bold call that landed).
+ * and the bonuses you got once it's over (with a receipt for a bold call that landed).
  */
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { bonusLines, liveCallOpen, upsetPreview, type Bonus } from '@/lib/bonusRules';
-import type { SecondHalfCall } from '@/lib/bonuses';
+import { bonusLines, upsetPreview, type Bonus } from '@/lib/bonusRules';
 import type { Match, Prediction, Team } from '@/lib/types';
 import { ReceiptButton } from './Receipt';
 import { font } from '@/theme/tokens';
@@ -46,22 +44,19 @@ export interface MatchExtrasProps {
   /** your club is playing (double points) */
   club?: boolean;
   bonus?: Bonus;
-  liveCall?: SecondHalfCall | null;
   onBold?: (on: boolean) => void;
-  onLiveCall?: (call: SecondHalfCall) => void;
   accent: string;
   /** for the receipt */
   me?: string;
   event?: string;
 }
 
-export function MatchExtras({ match, home, away, prediction, now, derby, club, bonus, liveCall, onBold, onLiveCall, accent, me, event }: MatchExtrasProps) {
+export function MatchExtras({ match, home, away, prediction, now, derby, club, bonus, onBold, accent, me, event }: MatchExtrasProps) {
   const started = now >= Date.parse(match.kickoff);
   const final = match.status === 'FINISHED' && match.home_goals != null && match.away_goals != null;
   const hn = home?.short_name ?? 'Home';
   const an = away?.short_name ?? 'Away';
   const upset = upsetPreview(match.home_rank, match.away_rank);
-  const callOpen = !!onLiveCall && liveCallOpen(match, now);
   const lines = bonusLines(bonus);
   const landed = final && !!prediction?.bold && (bonus?.base ?? 0) > 0;
 
@@ -80,31 +75,11 @@ export function MatchExtras({ match, home, away, prediction, now, derby, club, b
   }
   if (started && prediction?.bold && !final) chips.push(<Chip key="b" icon="megaphone" label="BOLD CALL" color="#FFFFFF" bg={FLAME} />);
 
-  const showCall = callOpen || (liveCall && !final);
-  if (!chips.length && !showCall && !lines.length && !landed && !(final && prediction?.bold)) return null;
+  if (!chips.length && !lines.length && !landed && !(final && prediction?.bold)) return null;
 
   return (
     <View style={{ gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
       {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>{chips}</View> : null}
-
-      {callOpen ? (
-        <View style={{ gap: 6, padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: fg(0.18) }}>
-          <Text style={{ fontFamily: font.bodySemi, fontSize: 12.5, color: '#FFFFFF', textAlign: 'center' }}>Half-time call: who wins the second half? +2</Text>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {(['home', 'level', 'away'] as const).map((k) => {
-              const on = liveCall === k;
-              return (
-                <Pressable key={k} onPress={() => onLiveCall!(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: on ? accent : 'rgba(255,255,255,0.1)' }}>
-                  <Text style={{ fontFamily: font.bodySemi, fontSize: 12.5, color: '#FFFFFF' }} numberOfLines={1}>{k === 'home' ? hn : k === 'away' ? an : 'Level'}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : liveCall && !final ? (
-        <Text style={{ fontFamily: font.body, fontSize: 12, color: fg(0.75), textAlign: 'center' }}>Your second-half call: {liveCall === 'home' ? hn : liveCall === 'away' ? an : 'level'}</Text>
-      ) : null}
 
       {final && (lines.length || prediction?.bold) ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -118,7 +93,7 @@ export function MatchExtras({ match, home, away, prediction, now, derby, club, b
               event: event ?? 'League of My Own',
               calledAt: prediction.predicted_at,
               startsAt: match.kickoff,
-              points: `+${(bonus?.base ?? 0) + (bonus ? bonus.rarity + bonus.derby + bonus.club + bonus.upset + bonus.half_time : 0)} pts`,
+              points: `+${(bonus?.base ?? 0) + (bonus ? bonus.rarity + bonus.derby + bonus.club + bonus.upset : 0)} pts`,
             }} />
           ) : null}
         </View>

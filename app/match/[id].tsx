@@ -14,7 +14,7 @@ import { isFinished, pointsFor, stateOf } from '@/lib/matchday';
 import { useNow, when } from '@/lib/format';
 import { MatchCard, PointsBadge, sideColours } from '@/components/MatchCard';
 import { MatchExtras } from '@/components/MatchExtras';
-import { useDerbies, useMakeLiveCall, useMyBonuses, useMyClub, useMyLiveCalls, useSetBold } from '@/lib/bonuses';
+import { useDerbies, useMyBonuses, useMyClub, useSetBold } from '@/lib/bonuses';
 import { derbyKey } from '@/lib/bonusRules';
 import { KitBadge } from '@/components/Art';
 import { TierRing } from '@/components/TierRing';
@@ -134,8 +134,6 @@ function Extras({ m, home, away, prediction, now }: { m: Match; home?: Team; awa
   const derbies = useDerbies();
   const club = useMyClub();
   const bonuses = useMyBonuses(m.competition_id, m.matchday);
-  const calls = useMyLiveCalls(now >= Date.parse(m.kickoff) ? [m.id] : []);
-  const makeCall = useMakeLiveCall();
   const setBold = useSetBold(m.competition_id);
   return (
     <>
@@ -144,14 +142,12 @@ function Extras({ m, home, away, prediction, now }: { m: Match; home?: Team; awa
         derby={derbies.data?.get(derbyKey(m.home_team_id, m.away_team_id)) ?? null}
         club={!!club.data?.team_id && (club.data.team_id === m.home_team_id || club.data.team_id === m.away_team_id)}
         bonus={bonuses.data?.get(m.id)}
-        liveCall={calls.data?.get(m.id) ?? null}
         onBold={(on) => setBold.mutate({ match: m.id, on })}
-        onLiveCall={(call) => makeCall.mutate({ match: m.id, call })}
         accent={m.competition_id === 'CL' ? '#4F7BFF' : '#00FF85'}
         me={profile?.display_name}
         event={`${m.competition_id === 'CL' ? 'Champions League' : 'Premier League'}${m.matchday ? ` · Matchday ${m.matchday}` : ''}`}
       />
-      {makeCall.error || setBold.error ? <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}><ErrorText error={makeCall.error ?? setBold.error} /></View> : null}
+      {setBold.error ? <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}><ErrorText error={setBold.error} /></View> : null}
     </>
   );
 }

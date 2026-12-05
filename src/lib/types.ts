@@ -20,8 +20,8 @@ export interface Match {
   home_team_id: number | null; away_team_id: number | null; home_goals: number | null; away_goals: number | null;
   /** the score as it stands while it's on */
   live_home?: number | null; live_away?: number | null;
-  /** half-time score (once it's over) and table positions before kick-off */
-  ht_home?: number | null; ht_away?: number | null; home_rank?: number | null; away_rank?: number | null;
+  /** table positions before kick-off */
+  home_rank?: number | null; away_rank?: number | null;
 }
 export interface Prediction { user_id: string; match_id: number; home: number; away: number; predicted_at: string; bold?: boolean }
 

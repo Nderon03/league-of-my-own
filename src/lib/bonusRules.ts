@@ -25,9 +25,9 @@ export const upsetLevel = (hr: number | null | undefined, ar: number | null | un
 
 export const derbyKey = (a: number | null | undefined, b: number | null | undefined) => (a == null || b == null ? '' : `${Math.min(a, b)}-${Math.max(a, b)}`);
 
-export interface Bonus { match_id: number; base: number; rarity: number; derby: number; club: number; upset: number; half_time: number }
+export interface Bonus { match_id: number; base: number; rarity: number; derby: number; club: number; upset: number }
 
-export const bonusTotal = (b: Bonus | undefined) => (b ? b.rarity + b.derby + b.club + b.upset + b.half_time : 0);
+export const bonusTotal = (b: Bonus | undefined) => (b ? b.rarity + b.derby + b.club + b.upset : 0);
 
 /** "+3 rarity", "+5 derby"…, only the ones that scored. */
 export function bonusLines(b: Bonus | undefined): string[] {
@@ -37,20 +37,5 @@ export function bonusLines(b: Bonus | undefined): string[] {
   if (b.derby) out.push(`+${b.derby} derby`);
   if (b.club) out.push(`+${b.club} your club`);
   if (b.upset) out.push(`+${b.upset} upset`);
-  if (b.half_time) out.push(`+${b.half_time} half-time call`);
   return out;
-}
-
-/** Who won the second half, from the half-time and full-time scores. */
-export function secondHalf(h: number | null, a: number | null, hh: number | null | undefined, ha: number | null | undefined): 'home' | 'away' | 'level' | null {
-  if (h == null || a == null || hh == null || ha == null) return null;
-  const x = h - hh;
-  const y = a - ha;
-  return x > y ? 'home' : x < y ? 'away' : 'level';
-}
-
-/** Half-time calls are open during the break, and never past kick-off + 60 minutes. */
-export function liveCallOpen(m: { status: string; kickoff: string }, now: number): boolean {
-  const k = Date.parse(m.kickoff);
-  return m.status === 'PAUSED' && now >= k + 40 * 60_000 && now < k + 60 * 60_000;
 }

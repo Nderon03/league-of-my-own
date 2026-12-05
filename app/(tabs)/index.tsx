@@ -17,7 +17,7 @@ import { byDay, countdown, currentRoundIndex, dueSoon, foldable, isOpen, pointsF
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
 import { MatchExtras } from '@/components/MatchExtras';
-import { useDerbies, useMakeLiveCall, useMyBonuses, useMyClub, useMyLiveCalls, useSetBold } from '@/lib/bonuses';
+import { useDerbies, useMyBonuses, useMyClub, useSetBold } from '@/lib/bonuses';
 import { derbyKey } from '@/lib/bonusRules';
 import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
@@ -68,8 +68,6 @@ export default function MatchdayScreen() {
   const derbies = useDerbies();
   const club = useMyClub();
   const bonuses = useMyBonuses(comp, round?.matchday ?? null);
-  const liveCalls = useMyLiveCalls(started);
-  const makeCall = useMakeLiveCall();
   const setBold = useSetBold(comp);
   const [hintOn, hintDone] = useHint('score');
   const hintMatch = hintOn && !d.pending ? round?.matches.find((m) => isOpen(m, now) && !preds.data?.has(m.id))?.id : undefined;
@@ -221,9 +219,7 @@ export default function MatchdayScreen() {
                           derby={derbies.data?.get(derbyKey(m.home_team_id, m.away_team_id)) ?? null}
                           club={!!club.data?.team_id && (club.data.team_id === m.home_team_id || club.data.team_id === m.away_team_id)}
                           bonus={bonuses.data?.get(m.id)}
-                          liveCall={liveCalls.data?.get(m.id) ?? null}
                           onBold={(on) => setBold.mutate({ match: m.id, on })}
-                          onLiveCall={(call) => makeCall.mutate({ match: m.id, call })}
                           accent={theme.accent}
                           me={profile?.display_name}
                           event={`${comp === 'CL' ? 'Champions League' : 'Premier League'} · ${round.label}`}

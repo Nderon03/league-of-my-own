@@ -28,8 +28,6 @@ const FRIENDLY: Record<string, string> = {
   not_locked_yet: 'You can react once it’s locked.',
   already_battling: 'You’ve already got a battle on this week.',
   friend_busy: 'They’ve already got a battle on this week. Pick someone else.',
-  call_closed: 'Half-time calls are open during the break only.',
-  invalid_call: 'Pick home, away or level.',
   no_prediction: 'Make your prediction first.',
   bold_used: 'Your bold call for this round has already kicked off.',
 };

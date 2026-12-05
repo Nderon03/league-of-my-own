@@ -181,7 +181,7 @@ export function PointsKey() {
         <Text style={{ color: c.push }}>● </Text>Exact score <Text style={{ fontFamily: font.mono, color: c.push }}>+5</Text>
       </Text>
       <Text style={{ fontFamily: font.body, fontSize: 11.5, color: fg(0.6), textAlign: 'center', width: '100%' }}>
-        Bonuses: fewer people called it, derbies ×2, your club ×2, upsets up to +3, half-time calls +2
+        Bonuses: fewer people called it, derbies ×2, your club ×2, upsets up to +3
       </Text>
     </View>
   );

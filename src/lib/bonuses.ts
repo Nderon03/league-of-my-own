@@ -1,4 +1,4 @@
-/** Bonus points, derbies, your club, half-time calls and bold calls: reading and saving. */
+/** Bonus points, derbies, your club and bold calls: reading and saving. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { q, rpc } from './api';
 import { supabase } from './supabase';
@@ -41,29 +41,6 @@ export function useMyBonuses(comp: CompId, matchday: number | null) {
       const rows = await rpc<(Bonus & { user_id: string })[]>('pick_bonuses', { p_competition: comp, p_group: null, p_matchday: matchday }).catch(() => []);
       return new Map(rows.filter((r) => r.user_id === userId).map((r) => [r.match_id, r]));
     },
-  });
-}
-
-export type SecondHalfCall = 'home' | 'away' | 'level';
-
-/** Your half-time calls on these matches. */
-export function useMyLiveCalls(matchIds: number[]) {
-  const { userId } = useAuth();
-  return useQuery({
-    queryKey: ['live-calls', userId, matchIds.join(',')],
-    enabled: !!userId && matchIds.length > 0,
-    queryFn: async () => {
-      const rows = await q<{ match_id: number; call: SecondHalfCall }[]>(supabase.from('live_calls').select('match_id, call').eq('user_id', userId!).in('match_id', matchIds)).catch(() => []);
-      return new Map(rows.map((r) => [r.match_id, r.call]));
-    },
-  });
-}
-
-export function useMakeLiveCall() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ match, call }: { match: number; call: SecondHalfCall }) => rpc('make_live_call', { p_match: match, p_call: call }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['live-calls'] }),
   });
 }
 
