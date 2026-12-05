@@ -15,7 +15,7 @@ export interface ClockMatch { id: number; kickoff: string; home: string[]; away:
 /** Words that don't tell clubs apart. */
 const NOISE = new Set(['fc', 'afc', 'cf', 'sc', 'ac', 'as', 'fk', 'sk', 'club', 'de', 'the', 'and', 'city', 'united', 'town', 'real', 'sporting', 'hove', 'albion', 'calcio', 'football', 'manchester', 'man']);
 const words = (s: string) =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !NOISE.has(w));
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !NOISE.has(w));
 
 /** Do two sets of names (full, short, three-letter code) describe the same club? */
 export function sameClub(ours: string[], theirs: string[]): boolean {
