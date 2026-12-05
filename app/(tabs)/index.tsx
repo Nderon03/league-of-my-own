@@ -23,6 +23,7 @@ import { derbyKey } from '@/lib/bonusRules';
 import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
 import { ResultsMoment } from '@/components/ResultsMoment';
+import { TopBinsPromo } from '@/components/TopBinsPromo';
 import { ClubNews, PickYourClub } from '@/components/YourClub';
 import { Intro } from '@/components/Intro';
 import { WeekWin } from '@/components/WeekWin';
@@ -161,6 +162,7 @@ export default function MatchdayScreen() {
             <Animated.View {...swipe.panHandlers} style={[{ gap: space(3), transform: [{ translateX: slide }] }, noSelect]}>
               <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} comp={comp} />
               <SeasonNudge comp={comp} now={now} />
+              <TopBinsPromo />
               <Battles />
               {byDay(round.matches).map((day) => {
                 const fold = foldable(day.matches, round.matches) && !unfolded[day.day];
