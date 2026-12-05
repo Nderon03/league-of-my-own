@@ -34,8 +34,8 @@ export function bonusLines(b: Bonus | undefined): string[] {
   if (!b) return [];
   const out: string[] = [];
   if (b.rarity) out.push(`+${b.rarity} rarity`);
-  if (b.derby) out.push(`+${b.derby} derby`);
-  if (b.club) out.push(`+${b.club} your club`);
+  if (b.derby) out.push(`+${b.derby} derby ×2`);
+  if (b.club) out.push(`+${b.club} your club ×2`);
   if (b.upset) out.push(`+${b.upset} upset`);
   return out;
 }

@@ -20,7 +20,7 @@ describe('bonus rules (as the database works them out)', () => {
   it('adds up and describes bonuses', () => {
     const b = { match_id: 1, base: 5, rarity: 3, derby: 5, club: 0, upset: 2 };
     expect(bonusTotal(b)).toBe(10);
-    expect(bonusLines(b)).toEqual(['+3 rarity', '+5 derby', '+2 upset']);
+    expect(bonusLines(b)).toEqual(['+3 rarity', '+5 derby ×2', '+2 upset']);
     expect(bonusTotal(undefined)).toBe(0);
   });
 });
