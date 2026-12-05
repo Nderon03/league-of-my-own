@@ -143,7 +143,7 @@ function AnswerEditor({ comp, cat, current, onDone }: { comp: CompId; cat: PickC
             <Pressable key={o.id} onPress={() => toggle(o.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2.5), backgroundColor: on ? c.primarySoft : c.surface, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
               <Ionicons name={on ? 'checkbox' : 'square-outline'} size={18} color={on ? c.primary : c.muted} />
               <P style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>{o.name}</P>
-              <Mono size={10.5} color={c.faint}>{o.sub}</Mono>
+              <Mono size={11} color={c.faint}>{o.sub}</Mono>
             </Pressable>
           );
         })}

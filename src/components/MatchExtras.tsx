@@ -66,7 +66,7 @@ export function MatchExtras({ match, home, away, prediction, now, derby, club, b
   if (!started && upset) chips.push(<UpsetMeter key="u" level={upset.points} label={`${upset.side === 'home' ? hn : an} win +${upset.points}`} />);
   if (!started && prediction && onBold) {
     chips.push(
-      <Pressable key="b" onPress={() => onBold(!prediction.bold)} accessibilityRole="switch" accessibilityState={{ checked: !!prediction.bold }} accessibilityLabel="Bold call" hitSlop={6}
+      <Pressable key="b" onPress={() => onBold(!prediction.bold)} accessibilityRole="switch" accessibilityState={{ checked: !!prediction.bold }} aria-checked={!!prediction.bold} accessibilityLabel="Bold call" hitSlop={6}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: prediction.bold ? FLAME : fg(0.3), backgroundColor: prediction.bold ? FLAME : 'transparent' }}>
         <Ionicons name={prediction.bold ? 'megaphone' : 'megaphone-outline'} size={11} color={prediction.bold ? '#FFFFFF' : fg(0.8)} />
         <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: prediction.bold ? '#FFFFFF' : fg(0.8) }}>{prediction.bold ? 'BOLD CALL' : 'Make it bold'}</Text>

@@ -63,7 +63,7 @@ export default function Tables() {
           {(groups.data ?? []).map((g) => <Filter key={g.id} label={g.name} icon="shield-outline" on={who === g.id} onPress={() => setWho(g.id)} accent={theme.accent} />)}
         </ScrollView>
 
-        <View style={st.range}>
+        <View style={st.range} accessibilityRole="tablist">
           {(['season', 'matchday'] as const).map((r) => (
             <Pressable key={r} onPress={() => setRange(r)} style={[st.rangeItem, range === r && { backgroundColor: wash(0.14) }]} accessibilityRole="tab" accessibilityState={{ selected: range === r }}>
               <Text style={[st.rangeText, range === r && { color: fg() }]}>{r === 'season' ? 'SEASON' : md ? `MATCHDAY ${md}` : 'THIS MATCHDAY'}</Text>
@@ -184,7 +184,7 @@ const st = themed(() => StyleSheet.create({
   shield: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.goldSoft, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: font.bodySemi, fontSize: 15.5, color: fg() },
   rowSub: { fontFamily: font.body, fontSize: 12.5, color: fg(0.65) },
-  badge: { backgroundColor: c.push, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  badge: { backgroundColor: c.pushFill, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeText: { fontFamily: font.mono, fontSize: 12, color: '#fff' },
   box: { backgroundColor: c.surface, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: 1, borderColor: c.border },
   foot: { fontFamily: font.body, fontSize: 12.5, color: fg(0.6), textAlign: 'center' },

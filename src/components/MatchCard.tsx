@@ -27,7 +27,7 @@ const tap = () => { if (native) Haptics.selectionAsync().catch(() => {}); };
  */
 export function nameSize(name: string, width: number) {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  const fontSize = Math.max(10, Math.min(15, Math.floor((width / (longest * 0.6)) * 2) / 2));
+  const fontSize = Math.max(11, Math.min(15, Math.floor((width / (longest * 0.6)) * 2) / 2));
   return { fontSize, lineHeight: Math.round(fontSize * 1.2) };
 }
 
@@ -98,7 +98,9 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
   };
   const wrapProps = canOpen
     ? { onPress: onOpen, accessibilityRole: 'button' as const, accessibilityLabel: `${home?.short_name ?? 'TBC'} against ${away?.short_name ?? 'TBC'}, details` }
-    : open ? { onPress: startEditing, accessibilityRole: 'button' as const, accessibilityLabel: `${home?.short_name ?? 'TBC'} against ${away?.short_name ?? 'TBC'}, call the score` } : {};
+    // while open, the two goal boxes are the buttons; the card itself is only a bigger touch area
+    // (not a button too, so nothing interactive sits inside another button)
+    : open ? { onPress: startEditing, accessible: false, focusable: false } : {};
 
   return (
     <View style={[st.card, stars && st.cardStars, (dirty || editing) && { borderColor: ticked ? accent : 'rgba(255,255,255,0.32)' }, ticked && { borderWidth: 1.5 }]}>
@@ -135,8 +137,13 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
           </View>
           <TeamSide team={away} colour={ac} align="left" />
         </View>
-        {mates?.length && state !== 'open' ? <MatesRow mates={mates} match={match} live={live} home={home?.short_name ?? 'Home'} away={away?.short_name ?? 'Away'} mine={prediction} /> : null}
       </Wrap>
+      {/* outside the card's own button, so it is its own button */}
+      {mates?.length && state !== 'open' ? (
+        <View style={st.matesWrap}>
+          <MatesRow mates={mates} match={match} live={live} home={home?.short_name ?? 'Home'} away={away?.short_name ?? 'Away'} mine={prediction} />
+        </View>
+      ) : null}
       {extras}
 
       {open && editing ? (
@@ -195,7 +202,10 @@ function Glow({ home, away }: { home: string; away: string }) {
 
 function TeamSide({ team, colour, align }: { team?: Team; colour: string; align: 'left' | 'right' }) {
   const [width, setWidth] = useState(0);
-  const name = team?.short_name ?? 'TBC';
+  // on the narrowest phones a long name that won't fit at a readable size shows the club code (BOU)
+  const full = team?.short_name ?? 'TBC';
+  const longest = Math.max(...full.split(/\s+/).map((w) => w.length));
+  const name = width && team?.tla && width / (longest * 0.6) < 11 ? team.tla : full;
   const swatch = (
     <View style={[st.kit, { backgroundColor: colour, borderColor: team?.secondary_color ?? 'rgba(255,255,255,0.6)' }]} />
   );
@@ -302,7 +312,7 @@ function LiveTag({ clock }: { clock: string | null }) {
     return () => a.stop();
   }, [pulse]);
   return (
-    <View style={[st.tag, { backgroundColor: c.push, paddingHorizontal: 8 }]}>
+    <View style={[st.tag, { backgroundColor: c.pushFill, paddingHorizontal: 8 }]}>
       <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF', opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }} />
       <Text style={[st.tagText, { color: '#FFFFFF' }]}>{liveLabel(clock)}</Text>
     </View>
@@ -319,7 +329,7 @@ function MatesRow({ mates, match, live, home, away, mine }: { mates: MatePick[];
   const sorted = [...mates].sort((x, y) => (ptsOf(y) ?? 0) - (ptsOf(x) ?? 0) || x.name.localeCompare(y.name));
   const shown = sorted.slice(0, 3);
   return (
-    <Pressable onPress={() => setOpen(true)} style={st.mates} accessibilityRole="button" accessibilityLabel={`Your mates: ${sorted.map((p) => `${p.name} ${p.home}–${p.away}`).join(', ')}. Open to react`}>
+    <Pressable onPress={() => setOpen(true)} hitSlop={{ top: 6, bottom: 8 }} style={st.mates} accessibilityRole="button" accessibilityLabel={`Your mates: ${sorted.map((p) => `${p.name} ${p.home}–${p.away}`).join(', ')}. Open to react`}>
       {shown.map((p) => {
         const pts = ptsOf(p);
         const col = pts === 5 ? c.push : pts === 3 ? c.primary : null;
@@ -393,13 +403,14 @@ const st = themed(() => StyleSheet.create({
   yours: { fontFamily: font.body, fontSize: 11.5, color: 'rgba(255,255,255,0.65)' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 2, paddingVertical: 2, borderRadius: radius.pill },
   tagText: { fontFamily: font.mono, fontSize: 11, color: 'rgba(255,255,255,0.7)', letterSpacing: 0.6 },
-  unsaved: { fontFamily: font.mono, fontSize: 10, letterSpacing: 0.6 },
+  unsaved: { fontFamily: font.mono, fontSize: 11, letterSpacing: 0.6 },
   pts: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, minWidth: 30, alignItems: 'center' },
   ptsText: { fontFamily: font.mono, fontSize: 11.5, letterSpacing: 0.3 },
-  mates: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 4 },
+  matesWrap: { paddingHorizontal: 14, marginTop: -6, paddingBottom: 12 },
+  mates: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 4, minHeight: 28 },
   mate: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 110 },
   mateDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  mateInitial: { fontFamily: font.bodySemi, fontSize: 10, color: '#FFFFFF' },
+  mateInitial: { fontFamily: font.bodySemi, fontSize: 11, color: '#FFFFFF' },
   mateText: { fontFamily: font.body, fontSize: 12, color: 'rgba(255,255,255,0.75)' },
   panel: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
   numbers: { paddingHorizontal: 10, gap: 6, paddingTop: 8 },
@@ -410,7 +421,7 @@ const st = themed(() => StyleSheet.create({
   closeBtn: { height: 38, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
   closeText: { fontFamily: font.bodySemi, fontSize: 14, color: '#FFFFFF' },
   tick: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill },
-  numbersLabel: { fontFamily: font.mono, fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.8, textAlign: 'center' },
+  numbersLabel: { fontFamily: font.mono, fontSize: 11, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.8, textAlign: 'center' },
   num: { flex: 1, height: 38, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: font.mono, fontSize: 17, color: '#FFFFFF' },
 }));

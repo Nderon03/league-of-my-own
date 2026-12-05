@@ -23,6 +23,8 @@ const DARK = {
 
   push: '#FF2882', // hot pink: an exact score, the big moments
   pushSoft: 'rgba(255,40,130,0.15)',
+  /** hot pink behind white text (4.6:1) */
+  pushFill: '#E0156E',
   onPush: '#FFFFFF',
 
   gold: '#F5C451', // trophies, champions
@@ -62,6 +64,7 @@ const LIGHT: typeof DARK = {
 
   push: '#C20C5B',
   pushSoft: 'rgba(194,12,91,0.11)',
+  pushFill: '#C20C5B',
   onPush: '#FFFFFF',
 
   gold: '#8A6200',

@@ -51,6 +51,8 @@ export default function TopBins() {
   const [shot, setShot] = useState(0);
   const [outcome, setOutcome] = useState<ShotOutcome>('in');
   const [width, setWidth] = useState(0);
+  // while a shot is on: the space left for the goal once the question has taken what it needs
+  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const t = today.data;
   // the page never scrolls itself: it stays wherever you put it
@@ -101,6 +103,8 @@ export default function TopBins() {
       <CompBackdrop comp={comp} />
       <ScrollView
         {...keep}
+        aria-hidden={inPlay}
+        importantForAccessibility={inPlay ? 'no-hide-descendants' : 'auto'}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries({ queryKey: ['tb-today'] }); await qc.invalidateQueries({ queryKey: ['tb-board'] }); setRefreshing(false); }} tintColor="#FFFFFF" />}
@@ -115,17 +119,12 @@ export default function TopBins() {
         {t ? <ShotStrip shots={t.shots} current={current?.slot ?? viewing ?? next?.slot} onPick={(n) => { if (!live && !taken) setViewing(t.shots.find((x) => x.slot === n)?.state === 'done' ? (viewing === n ? null : n) : null); }} /> : <View style={{ height: 56 }} />}
 
         <View onLayout={(e) => { setWidth(Math.min(460, e.nativeEvent.layout.width)); }} style={{ alignItems: 'center' }}>
-          {width ? <GoalShot width={inPlay ? Math.round(width * 0.62) : width} shot={shot} outcome={outcome} accent={theme.accent} onArrive={() => { if (taken && !taken.landed) landedSound(taken, !t?.shots.some((s) => s.state === 'todo' && s.slot !== taken.live.slot)); }} onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))} /> : null}
-          {taken?.landed ? <Verdict result={taken.result} /> : null}
+          {width && !inPlay ? <GoalShot width={width} shot={0} outcome={outcome} accent={theme.accent} /> : null}
         </View>
 
         {!t ? (
           today.isLoading ? <View style={[st.card, { height: 160 }]} /> : null
-        ) : taken ? (
-          <Reveal taken={taken} last={!t.shots.some((x) => x.state === 'todo' && x.slot !== taken.live.slot)} onNext={nextShot} />
-        ) : live ? (
-          <Question live={live} busy={answer.isPending} onShoot={shoot} />
-        ) : viewing ? (
+        ) : inPlay ? null : viewing ? (
           <Replay shot={t.shots.find((x) => x.slot === viewing)!} onClose={() => setViewing(null)} />
         ) : next ? (
           <Ready shot={next} busy={kickoff.isPending} onTake={() => take(next)} />
@@ -134,12 +133,44 @@ export default function TopBins() {
         ) : (
           <View style={st.card}><Text style={st.body}>Today’s TOP BINS is still being set up. Pull down to refresh in a minute.</Text></View>
         )}
-        <ErrorText error={kickoff.error ?? answer.error} />
+        {inPlay ? null : <ErrorText error={kickoff.error ?? answer.error} />}
 
         <MyRecord />
         <Board />
         <Disclaimer />
       </ScrollView>
+
+      {/* a shot in play: one screen, no scrolling. The goal takes whatever height the question leaves. */}
+      {inPlay && current ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg[1] }]}>
+          <CompBackdrop comp={comp} />
+          <View style={{ flex: 1, paddingTop: insets.top + space(2), paddingBottom: space(3), paddingHorizontal: space(4), gap: space(2), maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <HomeButton />
+              <Text style={st.kicker}>TOP BINS · SHOT {current.slot}/{t?.shots.length || 10}</Text>
+            </View>
+            <View onLayout={(e) => setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, minHeight: 70, alignItems: 'center', justifyContent: 'center' }}>
+              {stage.w ? (
+                <GoalShot
+                  width={Math.round(Math.min(stage.w * 0.72, 460, stage.h / 0.7))}
+                  shot={shot} outcome={outcome} accent={theme.accent}
+                  onArrive={() => { if (taken && !taken.landed) landedSound(taken, !t?.shots.some((s) => s.state === 'todo' && s.slot !== taken.live.slot)); }}
+                  onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))}
+                />
+              ) : null}
+              {taken?.landed ? <Verdict result={taken.result} /> : null}
+            </View>
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space(2) }} keyboardShouldPersistTaps="handled">
+              {taken ? (
+                <Reveal taken={taken} last={!t?.shots.some((x) => x.state === 'todo' && x.slot !== taken.live.slot)} onNext={nextShot} />
+              ) : live ? (
+                <Question live={live} busy={answer.isPending} onShoot={shoot} />
+              ) : null}
+              <ErrorText error={answer.error} />
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -147,7 +178,7 @@ export default function TopBins() {
 /** The day's ten shots in a row, coloured as you go: green in the top bins, red off the bar. */
 function ShotStrip({ shots, current, onPick }: { shots: Shot[]; current?: number; onPick: (slot: number) => void }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessibilityRole="list">
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       {shots.map((s) => {
         const on = s.slot === current;
         const done = s.state === 'done';
@@ -165,10 +196,11 @@ function ShotStrip({ shots, current, onPick }: { shots: Shot[]; current?: number
   );
 }
 
-function Chips({ shot }: { shot: { slot: number; difficulty: Shot['difficulty']; category: string; comp: 'PL' | 'CL' } }) {
+function Chips({ shot, inPlay }: { shot: { slot: number; difficulty: Shot['difficulty']; category: string; comp: 'PL' | 'CL' }; inPlay?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      <View style={[st.chip, { backgroundColor: '#FFFFFF' }]}><Text style={[st.chipText, { color: '#12061A' }]}>SHOT {shot.slot}/10</Text></View>
+      {/* in play the header already says which shot it is */}
+      {inPlay ? null : <View style={[st.chip, { backgroundColor: '#FFFFFF' }]}><Text style={[st.chipText, { color: '#12061A' }]}>SHOT {shot.slot}/10</Text></View>}
       <View style={[st.chip, { borderColor: DIFF_COLOR[shot.difficulty] }]}><Text style={[st.chipText, { color: DIFF_COLOR[shot.difficulty] }]}>{shot.difficulty.toUpperCase()} · {DIFF_POINTS[shot.difficulty]}</Text></View>
       <View style={st.chip}><Text style={st.chipText}>{shot.comp === 'PL' ? 'PREMIER LEAGUE' : 'CHAMPIONS LEAGUE'}</Text></View>
       <View style={st.chip}><Text style={st.chipText}>{shot.category.toUpperCase()}</Text></View>
@@ -223,8 +255,8 @@ function Question({ live, busy, onShoot }: { live: Live; busy: boolean; onShoot:
   const secs = Math.ceil(left / 1000);
   const hot = secs <= 5;
   return (
-    <View style={[st.card, { gap: space(3) }]}>
-      <Chips shot={live} />
+    <View style={[st.card, st.playCard]}>
+      <Chips shot={live} inPlay />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
         <View style={st.track}>
           <Animated.View style={[st.fill, { backgroundColor: hot ? c.push : c.primary, transform: [{ scaleX: bar }] }]} />
@@ -232,7 +264,7 @@ function Question({ live, busy, onShoot }: { live: Live; busy: boolean; onShoot:
         <Text style={[st.secs, { color: hot ? c.push : c.text }]} accessibilityLiveRegion="polite" accessibilityLabel={`${secs} seconds left`}>{secs}</Text>
       </View>
       <Text style={st.prompt}>{live.prompt}</Text>
-      <View style={{ gap: space(2) }}>
+      <View style={{ gap: 6 }}>
         {live.options.map((o, i) => (
           <Pressable
             key={i}
@@ -240,7 +272,7 @@ function Question({ live, busy, onShoot }: { live: Live; busy: boolean; onShoot:
             onPress={() => { kick(); setPicked(i); fired.current = true; onShoot(i); }}
             accessibilityRole="button"
             accessibilityLabel={`${LETTERS[i]}: ${o}`}
-            style={({ pressed }) => [st.option, { borderColor: picked === i ? fg() : wash(0.14), backgroundColor: pressed || picked === i ? wash(0.14) : shade(0.28), opacity: picked !== null && picked !== i ? 0.5 : 1 }]}
+            style={({ pressed }) => [st.option, st.optionPlay, { borderColor: picked === i ? fg() : wash(0.14), backgroundColor: pressed || picked === i ? wash(0.14) : shade(0.28), opacity: picked !== null && picked !== i ? 0.5 : 1 }]}
           >
             <View style={st.letter}><Text style={st.letterText}>{LETTERS[i]}</Text></View>
             <Text style={st.optionText}>{o}</Text>
@@ -269,12 +301,14 @@ function Verdict({ result }: { result: Answer }) {
 
 function Options({ options, answer, choice }: { options: string[]; answer: number; choice: number | null }) {
   return (
-    <View style={{ gap: space(2) }}>
+    <View style={{ gap: 6 }}>
       {options.map((o, i) => {
         const right = i === answer;
         const wrong = i === choice && !right;
+        // only the right answer, and yours if it wasn't: the rest would push Next off the screen
+        if (!right && !wrong) return null;
         return (
-          <View key={i} style={[st.option, { borderColor: right ? c.primary : wrong ? c.bad : wash(0.08), backgroundColor: right ? 'rgba(0,255,133,0.16)' : wrong ? 'rgba(255,107,107,0.16)' : shade(0.2), opacity: right || wrong ? 1 : 0.55 }]}>
+          <View key={i} style={[st.option, st.optionPlay, { borderColor: right ? c.primary : wrong ? c.bad : wash(0.08), backgroundColor: right ? 'rgba(0,255,133,0.16)' : wrong ? 'rgba(255,107,107,0.16)' : shade(0.2), opacity: right || wrong ? 1 : 0.55 }]}>
             <View style={[st.letter, right && { backgroundColor: c.primary }, wrong && { backgroundColor: c.bad }]}>
               {right ? <Ionicons name="checkmark" size={15} color={c.onPrimary} /> : wrong ? <Ionicons name="close" size={15} color="#FFFFFF" /> : <Text style={st.letterText}>{LETTERS[i]}</Text>}
             </View>
@@ -291,17 +325,13 @@ function Reveal({ taken, last, onNext }: { taken: Taken; last: boolean; onNext: 
   const { live, result, choice } = taken;
   const speed = result.correct ? Math.max(0, result.points - DIFF_POINTS[live.difficulty] - Math.min(100, 20 * (result.run - 1))) : 0;
   return (
-    <View style={[st.card, { gap: space(3), opacity: taken.landed ? 1 : 0.35 }]}>
-      <Chips shot={live} />
-      <Text style={st.promptSmall}>{live.prompt}</Text>
+    <View style={[st.card, st.playCard, { opacity: taken.landed ? 1 : 0.35 }]}>
+      <Text style={st.promptSmall} numberOfLines={3}>{live.prompt}</Text>
       <Options options={live.options} answer={result.answer} choice={choice} />
       {result.correct ? (
         <View style={st.sum}>
-          <Line label={live.difficulty === 'easy' ? 'Easy' : live.difficulty === 'medium' ? 'Medium' : 'Hard'} value={DIFF_POINTS[live.difficulty]} />
-          <Line label={`Speed · ${result.secs}s`} value={speed} />
-          {result.run > 1 ? <Line label={`On a run · ${result.run} in a row`} value={Math.min(100, 20 * (result.run - 1))} hot /> : null}
-          <View style={st.rule} />
           <Line label="This shot" value={result.points} big />
+          <Text style={st.small}>{live.difficulty === 'easy' ? 'Easy' : live.difficulty === 'medium' ? 'Medium' : 'Hard'} +{DIFF_POINTS[live.difficulty]} · speed ({result.secs}s) +{speed}{result.run > 1 ? ` · ${result.run} in a row +${Math.min(100, 20 * (result.run - 1))}` : ''}</Text>
         </View>
       ) : (
         <Text style={st.body}>{result.late ? 'The clock ran out.' : 'Not this time.'} Your run starts again on the next one.</Text>
@@ -313,7 +343,7 @@ function Reveal({ taken, last, onNext }: { taken: Taken; last: boolean; onNext: 
         </View>
       ) : null}
       {result.share !== null ? <Text style={st.small}>{Math.round(result.share * 100)}% of players got this one so far.</Text> : null}
-      <Pressable onPress={onNext} disabled={!taken.landed} accessibilityRole="button" style={({ pressed }) => [st.shoot, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+      <Pressable onPress={onNext} disabled={!taken.landed} accessibilityRole="button" style={({ pressed }) => [st.shoot, { paddingVertical: space(3), transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
         <Text style={st.shootText}>{last ? 'FULL TIME' : 'NEXT SHOT'}</Text>
         <Ionicons name="arrow-forward" size={20} color={c.onPrimary} />
       </Pressable>
@@ -424,7 +454,7 @@ function Board() {
         <Text style={st.h2}>THE TABLE</Text>
         <View style={st.seg}>
           {([1, 7] as const).map((d) => (
-            <Pressable key={d} onPress={() => setDays(d)} accessibilityRole="button" accessibilityState={{ selected: days === d }} style={[st.segBtn, days === d && { backgroundColor: '#FFFFFF' }]}>
+            <Pressable key={d} onPress={() => setDays(d)} hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }} accessibilityRole="button" accessibilityState={{ selected: days === d }} style={[st.segBtn, days === d && { backgroundColor: '#FFFFFF' }]}>
               <Text style={[st.chipText, { color: days === d ? '#12061A' : c.muted }]}>{d === 1 ? 'TODAY' : '7 DAYS'}</Text>
             </Pressable>
           ))}
@@ -470,9 +500,9 @@ const st = themed(() => StyleSheet.create({
   small: { fontFamily: font.monoRegular, fontSize: 11, color: c.faint, letterSpacing: 0.5 },
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   dotText: { fontFamily: font.mono, fontSize: 11, color: fg(0.75) },
-  dotPts: { fontFamily: font.mono, fontSize: 9.5 },
+  dotPts: { fontFamily: font.mono, fontSize: 11 },
   chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.2), paddingHorizontal: 9, paddingVertical: 3 },
-  chipText: { fontFamily: font.mono, fontSize: 10.5, color: c.text, letterSpacing: 0.5 },
+  chipText: { fontFamily: font.mono, fontSize: 11, color: c.text, letterSpacing: 0.5 },
   shoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: c.primary, borderRadius: radius.pill, paddingVertical: space(4) },
   shootText: { fontFamily: font.displayHeavy, fontSize: 18, color: c.onPrimary, letterSpacing: 1 },
   ghost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.25), paddingVertical: space(3) },
@@ -480,7 +510,9 @@ const st = themed(() => StyleSheet.create({
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: wash(0.1), overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '100%', borderRadius: 5, transformOrigin: 'left' },
   secs: { fontFamily: font.mono, fontSize: 22, width: 32, textAlign: 'right' },
-  prompt: { fontFamily: font.bodySemi, fontSize: 21, lineHeight: 27, color: fg() },
+  prompt: { fontFamily: font.bodySemi, fontSize: 19, lineHeight: 25, color: fg() },
+  playCard: { gap: space(2.5), padding: space(3.5) },
+  optionPlay: { minHeight: 46, paddingVertical: space(2.5) },
   promptSmall: { fontFamily: font.bodySemi, fontSize: 16.5, lineHeight: 22, color: fg() },
   option: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderWidth: 1.5, borderRadius: radius.lg, paddingHorizontal: space(3), paddingVertical: space(3), minHeight: 52 },
   letter: { width: 26, height: 26, borderRadius: 13, backgroundColor: wash(0.14), alignItems: 'center', justifyContent: 'center' },
@@ -493,7 +525,7 @@ const st = themed(() => StyleSheet.create({
   rule: { height: 1, backgroundColor: wash(0.1), marginVertical: 2 },
   fact: { flexDirection: 'row', gap: space(2), alignItems: 'flex-start', backgroundColor: 'rgba(245,196,81,0.08)', borderRadius: radius.lg, padding: space(3) },
   seg: { flexDirection: 'row', borderRadius: radius.pill, borderWidth: 1, borderColor: wash(0.2), padding: 2 },
-  segBtn: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  segBtn: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5, minHeight: 28, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3) },
   pos: { fontFamily: font.mono, fontSize: 14, color: c.muted, width: 22 },
   name: { fontFamily: font.bodySemi, fontSize: 15, color: c.text },

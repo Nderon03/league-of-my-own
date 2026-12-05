@@ -23,7 +23,7 @@ export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: T
   let lastPts = Number.NaN;
   let lastPos = 0;
   return (
-    <View style={st.table} accessibilityRole="list">
+    <View style={st.table}>
       <View style={st.head}>
         <Text style={[st.h, { width: 28 }]}>#</Text>
         <Text style={[st.h, { flex: 1 }]}>PLAYER</Text>
@@ -63,7 +63,7 @@ export function LeagueTable({ rows, me, accent = c.primary, compact }: { rows: T
 const st = themed(() => StyleSheet.create({
   table: { backgroundColor: shade(0.32), borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: wash(0.1) },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: wash(0.06) },
-  h: { fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: fg(0.55) },
+  h: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1, color: fg(0.55) },
   num: { width: 30, textAlign: 'center' },
   pts: { width: 40, textAlign: 'right' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: wash(0.06) },

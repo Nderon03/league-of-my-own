@@ -18,12 +18,12 @@ export function LevelAvatar({ name, info, streak = 0, size = 44, look }: { name:
         <KitBadge name={name} kit={look.kit} design={look.design} size={size} />
       </View>
       <View style={{ position: 'absolute', left: -2, bottom: -2, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: ring, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: c.bg }}>
-        <Text style={{ fontFamily: font.mono, fontSize: 10, color: info.border === 'none' ? '#fff' : '#14031C' }}>{info.level}</Text>
+        <Text style={{ fontFamily: font.mono, fontSize: 11, color: info.border === 'none' ? '#fff' : '#14031C' }}>{info.level}</Text>
       </View>
       {streak >= 2 ? (
-        <View style={{ position: 'absolute', right: -4, top: -2, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: c.push, borderRadius: radius.pill, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 2, borderColor: c.bg }}>
+        <View style={{ position: 'absolute', right: -4, top: -2, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: c.pushFill, borderRadius: radius.pill, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 2, borderColor: c.bg }}>
           <Ionicons name="flame" size={10} color="#fff" />
-          <Text style={{ fontFamily: font.mono, fontSize: 10, color: '#fff' }}>{streak}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: '#fff' }}>{streak}</Text>
         </View>
       ) : null}
     </View>
@@ -42,8 +42,8 @@ export function CareerTrack({ info }: { info: LevelInfo }) {
     <View style={{ gap: space(2) }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: c.muted, letterSpacing: 1 }}>LEVEL {info.level}{info.legendLaps ? ` · ★${info.legendLaps}` : ''}</Text>
-          <Text style={{ fontFamily: font.displayHeavy, fontSize: 22, color: c.text }} numberOfLines={1}>{info.title.toUpperCase()}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: c.muted, letterSpacing: 1 }}>LEVEL {info.level}{info.legendLaps ? ` · ★${info.legendLaps}` : ''}</Text>
+          <Text style={{ fontFamily: font.displayHeavy, fontSize: 22, lineHeight: 25, color: c.text }} numberOfLines={2}>{info.title.toUpperCase()}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={{ fontFamily: font.mono, fontSize: 15, color: scheme === 'light' ? c.text : col }}>{info.xp.toLocaleString()} XP</Text>
@@ -56,7 +56,7 @@ export function CareerTrack({ info }: { info: LevelInfo }) {
       </View>
       <View style={{ flexDirection: 'row' }}>
         {PHASES.map((p, i) => (
-          <Text key={p} style={{ flex: 1, fontFamily: font.mono, fontSize: 9.5, letterSpacing: 0.8, color: i < info.sectors ? col : c.faint, textAlign: i === 0 ? 'left' : i === 2 ? 'right' : 'center' }}>{p}</Text>
+          <Text key={p} style={{ flex: 1, fontFamily: font.mono, fontSize: 11, letterSpacing: 0.8, color: i < info.sectors ? col : c.faint, textAlign: i === 0 ? 'left' : i === 2 ? 'right' : 'center' }}>{p}</Text>
         ))}
       </View>
     </View>

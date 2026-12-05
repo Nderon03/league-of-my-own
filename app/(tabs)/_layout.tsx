@@ -26,11 +26,11 @@ export default function TabsLayout() {
         headerTitleStyle: { fontFamily: font.display, fontSize: 22, letterSpacing: 0.4 },
         headerTitleAlign: 'left',
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.primary, borderTopWidth: 2, height: 66, paddingTop: 6, paddingBottom: 8 },
+        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.primary, borderTopWidth: 2, height: 66, paddingTop: 4, paddingBottom: 5 },
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.faint,
-        // narrow phones: smaller labels so everything fits
-        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: narrow ? 9.5 : 11, lineHeight: narrow ? 13 : 15 },
+        // 11px at the smallest; narrow phones get slightly tighter letters
+        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: 11, lineHeight: 15, letterSpacing: narrow ? -0.2 : 0 },
         sceneStyle: { backgroundColor: c.bg },
       })}
     >

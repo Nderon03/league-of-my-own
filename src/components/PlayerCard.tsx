@@ -94,13 +94,13 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Mark size={22} />
             <View style={{ backgroundColor: frame, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill }}>
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, letterSpacing: 1, color: info.border === 'none' ? '#fff' : '#14031C' }}>
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 1, color: info.border === 'none' ? '#fff' : '#14031C' }}>
                 {info.title.toUpperCase()}{info.legendLaps ? ` ★${info.legendLaps}` : ''}
               </Text>
             </View>
           </View>
           {streak >= 2 ? (
-            <View style={{ backgroundColor: c.push, borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <View style={{ backgroundColor: c.pushFill, borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <Ionicons name="flame" size={12} color="#fff" />
               <Text style={{ fontFamily: font.mono, fontSize: 11, color: '#fff' }}>{streak}</Text>
             </View>
@@ -114,7 +114,7 @@ export function PlayerCard({ name, username, look, info, streak = 0, badges = []
             <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft, ...shadow }} numberOfLines={1}>@{username}</Text>
             {look.title ? (
               <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: '#F5C451', backgroundColor: 'rgba(18,8,24,0.6)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm }}>
-                <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: '#F5C451' }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 1, color: '#F5C451' }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
               </View>
             ) : null}
             {look.tagline && !(twoLines && width < 380) ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic', ...shadow }} numberOfLines={2}>“{look.tagline}”</Text> : null}

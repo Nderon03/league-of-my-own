@@ -77,7 +77,7 @@ export default function PlayerProfile() {
             <View key={b.key} style={{ alignItems: 'center', gap: 4, width: 96, paddingVertical: space(2.5), borderRadius: radius.md, borderWidth: 1, borderColor: `${b.color}99`, backgroundColor: `${b.color}14` }}>
               <Ionicons name={b.icon as never} size={22} color={b.color} />
               <Strong style={{ fontSize: 12.5, textAlign: 'center' }} numberOfLines={1}>{b.name}</Strong>
-              <Mono size={10} color={b.color}>{b.tier!.toUpperCase()}</Mono>
+              <Mono size={11} color={b.color}>{b.tier!.toUpperCase()}</Mono>
             </View>
           ))}
         </Row>
@@ -88,7 +88,7 @@ export default function PlayerProfile() {
       <Row gap={2} style={{ flexWrap: 'wrap' }}>
         {([['Points', stats.points], ['Exact', stats.exact], ['Hit rate', stats.hit], ['Matchdays', stats.matchdays], ['In a row', career.streak.current ? `🔥${career.streak.current}` : '–'], ['Best run', career.streak.best || '–']] as const).map(([label, v]) => (
           <View key={label} style={{ flexGrow: 1, flexBasis: '30%', backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(2.5), gap: 2 }}>
-            <Label style={{ fontSize: 9.5 }}>{label}</Label>
+            <Label style={{ fontSize: 11 }}>{label}</Label>
             <Text style={{ fontFamily: font.mono, fontSize: 19, color: c.text }}>{v}</Text>
           </View>
         ))}

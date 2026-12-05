@@ -37,6 +37,7 @@ const native = Platform.OS !== 'web';
 // a drag across text shouldn't select it: it should swipe
 const noSelect = (Platform.OS === 'web' ? { userSelect: 'none' } : {}) as object;
 import { useNow } from '@/lib/format';
+import { UpdatedAgo } from '@/components/UpdatedAgo';
 
 export default function MatchdayScreen() {
   const [comp, setComp] = useComp();
@@ -180,7 +181,12 @@ export default function MatchdayScreen() {
                 }
                 return (
                 <View key={day.day} style={{ gap: space(2) }}>
-                  <Text style={st.day}>{day.day.toUpperCase()}</Text>
+                  {day.matches.some((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED') ? (
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={st.day}>{day.day.toUpperCase()}</Text>
+                      <UpdatedAgo at={matches.dataUpdatedAt} />
+                    </View>
+                  ) : <Text style={st.day}>{day.day.toUpperCase()}</Text>}
                   {day.matches.map((m) => (
                     <View key={m.id} style={{ gap: 6 }}>
                     {hintMatch === m.id ? <Hint accent={theme.accent} /> : null}
@@ -354,7 +360,7 @@ function GroupLine({ comp, accent }: { comp: 'PL' | 'CL'; accent: string }) {
   return (
     <Pressable onPress={() => router.push(g.state === 'ok' ? `/group/${g.group.id}` : '/groups')} accessibilityRole="button" style={st.groupLine}>
       <Ionicons name={g.state === 'ok' && g.rank === 1 ? 'trophy' : 'people'} size={14} color={g.state === 'ok' && g.rank === 1 ? c.gold : wash(0.7)} />
-      <Text style={st.groupText} numberOfLines={1}>{text}</Text>
+      <Text style={st.groupText} numberOfLines={2}>{text}</Text>
       <Ionicons name="chevron-forward" size={14} color={fg(0.5)} />
     </Pressable>
   );
@@ -392,7 +398,7 @@ function SeasonNudge({ comp, now }: { comp: 'PL' | 'CL'; now: number }) {
   return (
     <Pressable onPress={() => router.push('/season')} style={st.nudge} accessibilityRole="button" accessibilityLabel={`Season predictions: ${made} of ${slots} made, lock in ${countdown(lock - now)}`}>
       <Ionicons name="trophy" size={15} color={c.gold} />
-      <Text style={st.nudgeTitle} numberOfLines={1}>Season predictions <Text style={{ color: c.gold }}>{made}/{slots}</Text> · lock in {countdown(lock - now)}</Text>
+      <Text style={st.nudgeTitle} numberOfLines={2}>Season predictions <Text style={{ color: c.gold }}>{made}/{slots}</Text> · lock in {countdown(lock - now)}</Text>
       <Ionicons name="chevron-forward" size={15} color={fg(0.7)} />
     </Pressable>
   );
@@ -418,7 +424,7 @@ const st = themed(() => StyleSheet.create({
   chipText: { fontFamily: font.mono, fontSize: 13, color: fg() },
   nowDot: { position: 'absolute', bottom: 3, width: 4, height: 4, borderRadius: 2 },
   summary: { backgroundColor: shade(0.32), borderRadius: radius.lg, paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2), borderWidth: 1, borderColor: wash(0.1) },
-  sumLabel: { fontFamily: font.mono, fontSize: 10, color: fg(0.6), letterSpacing: 1 },
+  sumLabel: { fontFamily: font.mono, fontSize: 11, color: fg(0.6), letterSpacing: 1 },
   sumBig: { fontFamily: font.displayHeavy, fontSize: 22, color: fg() },
   sumMid: { fontFamily: font.bodySemi, fontSize: 13.5, color: fg() },
   groupLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space(2), borderTopWidth: 1, borderTopColor: wash(0.08) },
@@ -433,7 +439,7 @@ const st = themed(() => StyleSheet.create({
   nudgeTitle: { flex: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: fg() },
   folded: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: shade(0.22) },
   foldedInfo: { flex: 1, textAlign: 'right', fontFamily: font.body, fontSize: 12.5, color: fg(0.6) },
-  soon: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.push, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
+  soon: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.pushFill, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
   soonText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: fg() },
   nudgeBody: { fontFamily: font.body, fontSize: 13, color: fg(0.75) },
   saveWrap: { position: 'absolute', left: 0, right: 0, bottom: space(3), alignItems: 'center', paddingHorizontal: space(3) },
