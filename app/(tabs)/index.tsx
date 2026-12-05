@@ -22,6 +22,7 @@ import { useDerbies, useMyBonuses, useMyClub, useSetBold } from '@/lib/bonuses';
 import { derbyKey } from '@/lib/bonusRules';
 import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
+import { ResultsMoment } from '@/components/ResultsMoment';
 import { ClubNews, PickYourClub } from '@/components/YourClub';
 import { Intro } from '@/components/Intro';
 import { WeekWin } from '@/components/WeekWin';
@@ -138,6 +139,7 @@ export default function MatchdayScreen() {
       <UnlockMoment />
       <Intro />
       <ClubNews />
+      <ResultsMoment comp={comp} rounds={rounds} preds={preds.data} teams={teams.data} now={now} />
       <WeekWin />
       <ScrollView
         {...keep}

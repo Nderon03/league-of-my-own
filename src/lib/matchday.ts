@@ -157,3 +157,16 @@ export function livePoints(m: Match, p: Pick<Prediction, 'home' | 'away'> | unde
 /** "LIVE 68'", "HALF TIME", "DELAYED"; plain "LIVE" with no fresh reading. */
 export const liveLabel = (clock: string | null) =>
   !clock ? 'LIVE' : clock === 'HT' ? 'HALF TIME' : /^\d/.test(clock) ? `LIVE ${clock}` : /^delay/i.test(clock) ? 'DELAYED' : clock.toUpperCase();
+
+const ROUND_OFF = ['POSTPONED', 'CANCELLED', 'AWARDED', 'SUSPENDED'];
+/** The latest round that's all played (finished within 3 days) and that you called. */
+export function doneRound(rounds: Round[], preds: Map<number, Pick<Prediction, 'home' | 'away'>> | undefined, now: number): Round | null {
+  for (const r of [...rounds].reverse()) {
+    const played = r.matches.filter(isFinished);
+    if (!played.length || !r.matches.every((m) => isFinished(m) || ROUND_OFF.includes(m.status))) continue;
+    const last = Math.max(...played.map((m) => Date.parse(m.kickoff)));
+    if (now - last > 3 * 86_400_000) return null;
+    if (played.some((m) => preds?.has(m.id))) return r;
+  }
+  return null;
+}

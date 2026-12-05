@@ -1,4 +1,4 @@
-import { liveLabel, byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
+import { doneRound, liveLabel, byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
 import type { Match } from '../types';
 
 const H = 3_600_000;
@@ -123,5 +123,20 @@ describe('liveLabel', () => {
     expect(liveLabel('HT')).toBe('HALF TIME');
     expect(liveLabel('Delay')).toBe('DELAYED');
     expect(liveLabel('Susp')).toBe('SUSP');
+  });
+});
+
+describe('doneRound', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  const fin = (id: number, kickoff: string) => m({ id, kickoff, status: 'FINISHED', home_goals: 1, away_goals: 0, matchday: 14 });
+  it('is the latest round that is all played, recent, and that you called', () => {
+    const r = roundsOf([fin(1, '2026-12-05T15:00:00Z'), fin(2, '2026-12-06T16:30:00Z'), m({ id: 3, kickoff: '2026-12-06T19:00:00Z', status: 'POSTPONED', matchday: 14 })]);
+    expect(doneRound(r, new Map([[2, { home: 1, away: 0 }]]), now)?.key).toBe('MD14');
+    expect(doneRound(r, new Map(), now)).toBeNull();
+    expect(doneRound(r, new Map([[2, { home: 1, away: 0 }]]), now + 5 * 86_400_000)).toBeNull();
+  });
+  it('waits while a match is still to play', () => {
+    const r = roundsOf([fin(1, '2026-12-05T15:00:00Z'), m({ id: 2, kickoff: '2026-12-08T20:00:00Z', status: 'TIMED', matchday: 14 })]);
+    expect(doneRound(r, new Map([[1, { home: 1, away: 0 }]]), now)).toBeNull();
   });
 });
