@@ -65,6 +65,10 @@ export const isOpen = (m: Match, now: number) =>
 export const isLive = (m: Match, now: number) =>
   ['IN_PLAY', 'PAUSED', 'LIVE'].includes(m.status) || (!isFinished(m) && Date.parse(m.kickoff) <= now && now - Date.parse(m.kickoff) < FULL_TIME_MS && !['POSTPONED', 'CANCELLED', 'SUSPENDED'].includes(m.status));
 
+/** The real clock while it's on, only if it was read in the last 3 minutes; never a guess. */
+export const liveClock = (m: Match, now: number): string | null =>
+  m.live_clock && m.live_clock_at && now - Date.parse(m.live_clock_at) < 3 * 60_000 ? m.live_clock : null;
+
 export type MatchState = 'open' | 'live' | 'final' | 'locked' | 'off';
 export function stateOf(m: Match, now: number): MatchState {
   if (isFinished(m)) return 'final';

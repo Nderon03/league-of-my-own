@@ -18,6 +18,7 @@ import { LeagueTable } from '@/components/LeagueTable';
 import type { Group } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
+import { useKeepScroll } from '@/lib/keepScroll';
 
 type Who = 'everyone' | 'friends' | string;
 
@@ -25,6 +26,7 @@ export default function Tables() {
   const [comp, setComp] = useComp();
   const theme = COMP_THEME[comp];
   const insets = useSafeAreaInsets();
+  const keep = useKeepScroll();
   const { userId } = useAuth();
   const groups = useMyGroups();
   const friends = useFriendships();
@@ -48,6 +50,7 @@ export default function Tables() {
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <ScrollView
+        {...keep}
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries(); setRefreshing(false); }} tintColor="#FFFFFF" />}
       >

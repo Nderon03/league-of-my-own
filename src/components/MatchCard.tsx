@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { c, font, radius, themed } from '@/theme/tokens';
 import type { Match, Prediction, Team } from '@/lib/types';
-import { livePoints, pointsFor, stateOf } from '@/lib/matchday';
+import { liveClock, livePoints, pointsFor, stateOf } from '@/lib/matchday';
 import { matchPoints } from '@/lib/progress';
 import type { MatePick } from '@/lib/data';
 import { PicksWithReactions } from './Reactions';
@@ -281,7 +281,7 @@ function NumberRow({ label, value, accent, onPick }: { label: string; value: num
 }
 
 function StateTag({ state, match }: { state: ReturnType<typeof stateOf>; match: Match }) {
-  if (state === 'live') return <LiveTag />;
+  if (state === 'live') return <LiveTag clock={liveClock(match, Date.now())} />;
   const label = state === 'final' ? 'FULL TIME' : state === 'off' ? match.status.replace('_', ' ') : state === 'locked' ? (match.status === 'POSTPONED' ? 'POSTPONED' : 'LOCKED') : kickoffTime(match.kickoff);
   return (
     <View style={st.tag}>
@@ -291,7 +291,7 @@ function StateTag({ state, match }: { state: ReturnType<typeof stateOf>; match: 
   );
 }
 
-function LiveTag() {
+function LiveTag({ clock }: { clock: string | null }) {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
@@ -304,7 +304,7 @@ function LiveTag() {
   return (
     <View style={[st.tag, { backgroundColor: c.push, paddingHorizontal: 8 }]}>
       <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF', opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }} />
-      <Text style={[st.tagText, { color: '#FFFFFF' }]}>LIVE</Text>
+      <Text style={[st.tagText, { color: '#FFFFFF' }]}>{clock ? (clock === 'HT' ? 'HALF TIME' : `LIVE ${clock}`) : 'LIVE'}</Text>
     </View>
   );
 }

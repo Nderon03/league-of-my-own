@@ -71,7 +71,8 @@ export function useMatches(comp: CompId, season: number | undefined) {
   return useQuery({
     queryKey: ['matches', comp, season],
     enabled: !!season,
-    refetchInterval: 60_000,
+    // every 30 seconds while a game's on, so the clock and score keep up; else every minute
+    refetchInterval: (query) => ((query.state.data as Match[] | undefined)?.some((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED') ? 30_000 : 60_000),
     queryFn: async () => {
       const out: Match[] = [];
       for (let from = 0; ; from += 1000) {

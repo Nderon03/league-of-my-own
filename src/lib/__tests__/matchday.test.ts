@@ -1,4 +1,4 @@
-import { byDay, countdown, currentRoundIndex, isLive, isOpen, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
+import { byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
 import type { Match } from '../types';
 
 const H = 3_600_000;
@@ -99,5 +99,18 @@ describe('which round to open, and live points', () => {
     expect(livePoints(m, { home: 1, away: 0 })).toBe(5);
     expect(livePoints(m, { home: 2, away: 1 })).toBe(3);
     expect(livePoints({ ...m, live_home: null }, { home: 1, away: 0 })).toBeNull();
+  });
+});
+
+describe('the live clock on the card', () => {
+  const now = Date.parse('2026-12-05T13:40:00Z');
+  const base = m({ kickoff: "2026-12-05T12:30:00Z", status: "IN_PLAY", live_home: 1, live_away: 1 });
+  it('shows the real minute while it is fresh', () => {
+    expect(liveClock({ ...base, live_clock: "68'", live_clock_at: '2026-12-05T13:39:30Z' }, now)).toBe("68'");
+    expect(liveClock({ ...base, live_clock: 'HT', live_clock_at: '2026-12-05T13:38:00Z' }, now)).toBe('HT');
+  });
+  it('drops back to plain LIVE rather than show an old minute', () => {
+    expect(liveClock({ ...base, live_clock: "68'", live_clock_at: '2026-12-05T13:35:00Z' }, now)).toBeNull();
+    expect(liveClock(base, now)).toBeNull();
   });
 });

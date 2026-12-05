@@ -5,6 +5,8 @@
 //  1. Competitions: season dates and the current matchday               (every 6 hours)
 //  2. Teams:        clubs, colours and squads (for season predictions)   (every 12 hours)
 //  3. Matches:      every fixture, kick-off time, live score and 90-minute result (every run)
+//  3c. Clock:       while a game is on, the real minute ("68'", "45'+2'", "HT") from ESPN's public
+//                   scoreboard; no reading means the card just says LIVE (never a guess)
 //  4. Lock:         season predictions lock at the first kick-off on New Year's Day
 //  5. Season:       when the last match is played, the season predictions are settled from the
 //                   final table and the scorers list (clean sheets and red cards: an admin confirms)
@@ -22,6 +24,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
 import { doneRounds, matchPoints, resultsMessage, type DoneRound } from '../_shared/football/results.ts';
 import { bestMove, withRound, type GroupTotals } from '../_shared/football/movement.ts';
+import { clocksFor, espnUrl, type ClockMatch } from '../_shared/football/clock.ts';
 import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, rankMap, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -145,6 +148,8 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
         if (n) log.push(`${id}: table positions on ${n} upcoming match(es)`);
       }
     }
+    // 3c. the real match clock while a game's on
+    await clocks(db, id, rows, now, log).catch((e) => log.push(`${id} clock: ${(e as Error).message}`));
     // 5. the end of the season
     if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
     // 8. results pushes for rounds that have just finished
@@ -165,6 +170,32 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
   if (error && !/does not exist/.test(error.message)) log.push(`TOP BINS: ${error.message}`);
   // 7. reminders
   await remind(db, comps ?? [], now, log);
+}
+
+/** Saves each live match's clock; clears it once a match is no longer on. */
+async function clocks(db: Db, comp: CompetitionId, rows: { id: number; status: string; kickoff: string; home_team_id: number | null; away_team_id: number | null }[], now: number, log: string[]) {
+  const on = rows.filter((r) => r.status === 'IN_PLAY' || r.status === 'PAUSED' || r.status === 'SUSPENDED');
+  const stamp = new Date(now).toISOString();
+  // anything that isn't on any more: no clock
+  await db.from('matches').update({ live_clock: null, live_clock_at: null }).eq('competition_id', comp).not('live_clock', 'is', null).not('status', 'in', '(IN_PLAY,PAUSED,SUSPENDED)');
+  if (!on.length) return;
+  const ids = [...new Set(on.flatMap((r) => [r.home_team_id, r.away_team_id]).filter((x): x is number => x != null))];
+  const { data: teams } = await db.from('teams').select('id, name, short_name, tla').in('id', ids);
+  const names = (id: number | null) => { const t = (teams ?? []).find((x) => x.id === id); return t ? [t.name, t.short_name, t.tla].filter(Boolean) : []; };
+  const ours: ClockMatch[] = on.map((r) => ({ id: r.id, kickoff: r.kickoff, home: names(r.home_team_id), away: names(r.away_team_id) }));
+  const days = [...new Set(on.map((r) => r.kickoff.slice(0, 10)))];
+  const events: Json[] = [];
+  for (const day of days) {
+    const res = await fetch(espnUrl(comp, day), { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+    if (res.ok) events.push(...((await res.json()).events ?? []));
+  }
+  const got = clocksFor(events, ours);
+  for (const m of on) {
+    const clock = got.get(m.id) ?? null;
+    // no reading this time: leave the last one; the app ignores it once it's a few minutes old
+    if (clock) await db.from('matches').update({ live_clock: clock, live_clock_at: stamp }).eq('id', m.id);
+  }
+  log.push(`${comp}: clock on ${[...got.values()].filter(Boolean).length} of ${on.length} live`);
 }
 
 async function remind(db: Db, comps: Json[], now: number, log: string[]) {

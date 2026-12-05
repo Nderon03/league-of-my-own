@@ -16,7 +16,8 @@ import { CardEditor } from '@/components/CardEditor';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
 import { CollectionButton } from '@/components/Collection';
-import { SportsBrain } from '@/components/SportsBrain';
+import { OtherGames, SportsBrain } from '@/components/SportsBrain';
+import { SoundSetting } from '@/components/SoundSetting';
 import { HowItWorksButton } from '@/components/Intro';
 import { collectionFor } from '@/lib/collection';
 import { PlayerCard } from '@/components/PlayerCard';
@@ -155,9 +156,11 @@ export default function Me() {
         </Card>
         <ErrorText error={error} />
         <Card><AppearancePicker /></Card>
+        <Card><SoundSetting /></Card>
         {profile.is_admin ? <Button variant="secondary" icon="construct-outline" title="The gaffer (admin)" onPress={() => router.push('/admin')} /> : null}
         <Button variant="ghost" icon="log-out-outline" title="Sign out" onPress={() => signOut()} />
       </View>
+      <OtherGames here="football" />
       <Disclaimer />
     </Screen>
   );

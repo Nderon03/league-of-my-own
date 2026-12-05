@@ -20,6 +20,8 @@ export interface Match {
   home_team_id: number | null; away_team_id: number | null; home_goals: number | null; away_goals: number | null;
   /** the score as it stands while it's on */
   live_home?: number | null; live_away?: number | null;
+  /** the real match clock ("68'", "45'+2'", "HT") from a live scoreboard, and when it was read */
+  live_clock?: string | null; live_clock_at?: string | null;
   /** table positions before kick-off */
   home_rank?: number | null; away_rank?: number | null;
 }

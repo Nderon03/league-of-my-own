@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
+import { useKeepScroll } from '@/lib/keepScroll';
 import { useComp } from '@/lib/compStore';
 import { useCompetition, useMatches, useMatesPicks, useMyGroupStanding, useMyPredictions, useMySeasonPicks, usePickCategories, useSubmitPrediction, useTeams, QUEUED } from '@/lib/data';
 import { useHint } from '@/lib/hints';
@@ -21,6 +22,7 @@ import { useDerbies, useMyBonuses, useMyClub, useSetBold } from '@/lib/bonuses';
 import { derbyKey } from '@/lib/bonusRules';
 import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
+import { ClubNews, PickYourClub } from '@/components/YourClub';
 import { Intro } from '@/components/Intro';
 import { WeekWin } from '@/components/WeekWin';
 import { Battles } from '@/components/Battles';
@@ -71,23 +73,6 @@ export default function MatchdayScreen() {
   const setBold = useSetBold(comp);
   const [hintOn, hintDone] = useHint('score');
   const hintMatch = hintOn && !d.pending ? round?.matches.find((m) => isOpen(m, now) && !preds.data?.has(m.id))?.id : undefined;
-
-  // the card you're typing on slides up clear of the Save bar
-  const cards = useRef(new Map<number, React.ComponentRef<typeof View>>()).current;
-  const offset = useRef(0);
-  const { height: screenH } = useWindowDimensions();
-  useEffect(() => {
-    const id = d.editing?.id;
-    if (id === undefined) return;
-    const t = setTimeout(() => {
-      cards.get(id)?.measureInWindow((_x, y, _w, h) => {
-        const limit = screenH - 66 - 96; // tab bar, Save bar
-        if (y + h > limit) scroll.current?.scrollTo({ y: offset.current + (y + h - limit) + 8, animated: true });
-        else if (y < insets.top + 8) scroll.current?.scrollTo({ y: Math.max(0, offset.current + y - insets.top - 16), animated: true });
-      });
-    }, 220);
-    return () => clearTimeout(t);
-  }, [d.editing?.id, d.editing?.side, screenH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // swipe left/right for the next/previous round: the page follows your finger, then slides
   const slide = useRef(new Animated.Value(0)).current;
@@ -145,27 +130,27 @@ export default function MatchdayScreen() {
     await qc.invalidateQueries();
     setRefreshing(false);
   };
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const keep = useKeepScroll();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <UnlockMoment />
       <Intro />
+      <ClubNews />
       <WeekWin />
       <ScrollView
-        ref={scroll}
+        {...keep}
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(d.pending ? 28 : 16), paddingHorizontal: space(4), gap: space(3), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" />}
         keyboardShouldPersistTaps="handled"
-        onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
-        scrollEventThrottle={32}
       >
         <View style={{ gap: space(2.5) }}>
           <Wordmark size={15} />
-          <CompSwitch value={comp} onChange={(v) => { d.setEditing(null); setComp(v); scroll.current?.scrollTo({ y: 0, animated: false }); }} />
+          <CompSwitch value={comp} onChange={(v) => { d.setEditing(null); setComp(v); }} />
         </View>
 
+        <PickYourClub />
         {matches.isError ? <LoadError error={matches.error} onRetry={() => matches.refetch()} /> : null}
 
         {round ? (
@@ -191,7 +176,7 @@ export default function MatchdayScreen() {
                 <View key={day.day} style={{ gap: space(2) }}>
                   <Text style={st.day}>{day.day.toUpperCase()}</Text>
                   {day.matches.map((m) => (
-                    <View key={m.id} ref={(r) => { if (r) cards.set(m.id, r); else cards.delete(m.id); }} collapsable={false} style={{ gap: 6 }}>
+                    <View key={m.id} style={{ gap: 6 }}>
                     {hintMatch === m.id ? <Hint accent={theme.accent} /> : null}
                     <MatchCard
                       key={m.id}

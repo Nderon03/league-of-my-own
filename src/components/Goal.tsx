@@ -51,8 +51,8 @@ export function Ball({ size, spin }: { size: number; spin?: Animated.AnimatedInt
  * `shot` — change it (1, 2, 3…) to take a shot; 0 means the ball sits on the spot.
  * `outcome` — where this shot goes.
  */
-export function GoalShot({ width, shot, outcome, onDone, accent = '#00FF85', net = 'rgba(255,255,255,0.55)' }: {
-  width: number; shot: number; outcome: ShotOutcome; onDone?: () => void; accent?: string; net?: string;
+export function GoalShot({ width, shot, outcome, onDone, onArrive, accent = '#00FF85', net = 'rgba(255,255,255,0.55)' }: {
+  width: number; shot: number; outcome: ShotOutcome; onDone?: () => void; /** the ball reaches the net or the bar */ onArrive?: () => void; accent?: string; net?: string;
 }) {
   const reduced = useReducedMotion();
   const w = width;
@@ -72,6 +72,7 @@ export function GoalShot({ width, shot, outcome, onDone, accent = '#00FF85', net
     if (reduced) {
       t.setValue(1);
       if (outcome === 'in') ripple.setValue(0.6);
+      onArrive?.();
       onDone?.();
       return;
     }
@@ -82,7 +83,9 @@ export function GoalShot({ width, shot, outcome, onDone, accent = '#00FF85', net
         Animated.sequence([0.9, -0.7, 0.5, -0.3, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 55, useNativeDriver: native }))),
         Animated.timing(out, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: native }),
       ]);
+    const arrive = setTimeout(() => onArrive?.(), 600);
     Animated.sequence([flight, after]).start(() => onDone?.());
+    return () => clearTimeout(arrive);
   }, [shot]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // where the ball goes: the top-right corner (just inside), or the crossbar right of centre

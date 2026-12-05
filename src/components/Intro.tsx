@@ -20,9 +20,11 @@ const SLIDES: Slide[] = [
     ),
   },
   { icon: 'football-outline', color: c.primary, title: 'Call every score', body: 'Premier League and Champions League. 3 points for the right result, 5 for the exact score. Change it right up to kick-off; nobody sees it until then.' },
+  { icon: 'heart', color: c.primary, title: 'Your team scores double', body: 'Pick the club you support on Matchday. Every one of their games scores double points, and you never lose points for it. Switch once every 30 days.' },
   { icon: 'trophy-outline', color: c.gold, title: 'Call the season', body: 'Champions, top four, the drop, top scorer, assists, clean sheets, red cards. Open until the first kick-off on New Year’s Day.' },
   { icon: 'flash', color: c.push, title: 'TOP BINS', body: 'A daily quiz: ten shots, 15 seconds each. Right answer, top corner. Quick answers and a run of them score more.' },
   { icon: 'shirt-outline', color: c.cyan, title: 'Level up your card', body: 'Every match you call earns XP, with more for points and more again for an exact score. Climb from Sunday League to Legend and unlock kits, crests, trophies and effects. Badges come from how you play.' },
+  { icon: 'bulb-outline', color: c.gold, title: 'Sports Brain', body: 'Booked It, Grand Pix and League of My Own share one sign-in. Play all three for one rating across wrestling, F1 and football; they’re linked on your Me tab.' },
   { icon: 'people-outline', color: c.good, title: 'Bring your mates', body: 'Start a table in Tables and send the link. Take on a friend in a weekly battle: most points from Monday to Sunday wins.' },
 ];
 
@@ -37,7 +39,7 @@ export function Intro() {
     return () => { live = false; clearTimeout(t); };
   }, []);
   if (!show) return null;
-  return <Walkthrough slides={SLIDES} done="Kick off" onClose={() => { setShow(false); AsyncStorage.setItem(KEY, '1').catch(() => {}); }} />;
+  return <Walkthrough slides={SLIDES} done="Kick off" onClose={() => { setShow(false); AsyncStorage.multiSet([[KEY, '1'], ['lomo-seen-club-news-v1', '1']]).catch(() => {}); }} />;
 }
 
 /** The same walkthrough, any time, from Me. */

@@ -7,13 +7,14 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeButton } from '@/components/HomeButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
+import { bar, kick, net, tick, whistle } from '@/lib/sound';
+import { useKeepScroll } from '@/lib/keepScroll';
 import { CompBackdrop } from '@/components/Stadium';
 import { GoalShot, type ShotOutcome } from '@/components/Goal';
 import { useReducedMotion } from '@/components/CardFx';
@@ -24,16 +25,18 @@ import { useAuth } from '@/providers/AuthProvider';
 import { DIFF_POINTS, shareText, useTBAnswer, useTBBoard, useTBKickoff, useTBMe, useTBToday, type Answer, type Shot, type Today } from '@/lib/topbins';
 
 const native = Platform.OS !== 'web';
-const buzz = (kind: 'tap' | 'good' | 'bad') => {
-  if (!native) return;
-  (kind === 'tap' ? Haptics.selectionAsync() : Haptics.notificationAsync(kind === 'good' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error)).catch(() => {});
-};
 const DIFF_COLOR = { easy: c.good, medium: c.caution, hard: c.push } as const;
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 /** The question on the clock: what it is, and when its clock runs out on this device's clock. */
 interface Live { slot: number; difficulty: Shot['difficulty']; category: string; comp: 'PL' | 'CL'; prompt: string; options: string[]; deadline: number }
 /** A shot that's just been taken: the answer, and whether the ball has finished flying. */
+/** The ball lands: the net or the bar, and the final whistle after the last shot. */
+function landedSound(x: Taken, last: boolean) {
+  if (x.result.correct) net(x.result.run); else bar();
+  if (last) setTimeout(whistle, 700);
+}
+
 interface Taken { live: Live; choice: number | null; result: Answer; landed: boolean }
 
 export default function TopBins() {
@@ -50,11 +53,8 @@ export default function TopBins() {
   const [width, setWidth] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const t = today.data;
-  // while a shot's on, the goal shrinks and the page keeps it in view: you see the question, the four
-  // answers and the ball go in (or off the bar) without scrolling
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const goalY = useRef(0);
-  const toGoal = () => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, goalY.current - space(2)), animated: true }), 150);
+  // the page never scrolls itself: it stays wherever you put it
+  const keep = useKeepScroll();
 
   // Came back to a question that's still on the clock: carry on where you were.
   useEffect(() => {
@@ -72,21 +72,18 @@ export default function TopBins() {
   const inPlay = !!live || !!taken;
 
   async function take(s: Shot) {
-    buzz('tap');
+    tick();
     setViewing(null);
     const k = await kickoff.mutateAsync(s.slot).catch(() => null);
     if (!k) return;
     setLive({ slot: k.slot, difficulty: k.difficulty, category: k.category, comp: k.comp, prompt: k.prompt, options: k.options, deadline: Date.now() + (Date.parse(k.ends_at) - Date.parse(k.now)) });
-    toGoal();
   }
 
   async function shoot(choice: number | null) {
     if (!live || answer.isPending) return;
     const l = live;
-    toGoal();
     const r = await answer.mutateAsync({ slot: l.slot, choice }).catch(() => null);
     if (!r) { setLive(null); today.refetch(); return; }
-    buzz(r.correct ? 'good' : 'bad');
     setOutcome(r.correct ? 'in' : 'bar');
     setTaken({ live: l, choice, result: r, landed: false });
     setLive(null);
@@ -103,7 +100,7 @@ export default function TopBins() {
     <View style={{ flex: 1, backgroundColor: theme.bg[1] }}>
       <CompBackdrop comp={comp} />
       <ScrollView
-        ref={scroll}
+        {...keep}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries({ queryKey: ['tb-today'] }); await qc.invalidateQueries({ queryKey: ['tb-board'] }); setRefreshing(false); }} tintColor="#FFFFFF" />}
@@ -117,8 +114,8 @@ export default function TopBins() {
         {today.isError ? <LoadError error={today.error} onRetry={() => today.refetch()} /> : null}
         {t ? <ShotStrip shots={t.shots} current={current?.slot ?? viewing ?? next?.slot} onPick={(n) => { if (!live && !taken) setViewing(t.shots.find((x) => x.slot === n)?.state === 'done' ? (viewing === n ? null : n) : null); }} /> : <View style={{ height: 56 }} />}
 
-        <View onLayout={(e) => { goalY.current = e.nativeEvent.layout.y; setWidth(Math.min(460, e.nativeEvent.layout.width)); }} style={{ alignItems: 'center' }}>
-          {width ? <GoalShot width={inPlay ? Math.round(width * 0.62) : width} shot={shot} outcome={outcome} accent={theme.accent} onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))} /> : null}
+        <View onLayout={(e) => { setWidth(Math.min(460, e.nativeEvent.layout.width)); }} style={{ alignItems: 'center' }}>
+          {width ? <GoalShot width={inPlay ? Math.round(width * 0.62) : width} shot={shot} outcome={outcome} accent={theme.accent} onArrive={() => { if (taken && !taken.landed) landedSound(taken, !t?.shots.some((s) => s.state === 'todo' && s.slot !== taken.live.slot)); }} onDone={() => setTaken((x) => (x ? { ...x, landed: true } : x))} /> : null}
           {taken?.landed ? <Verdict result={taken.result} /> : null}
         </View>
 
@@ -240,7 +237,7 @@ function Question({ live, busy, onShoot }: { live: Live; busy: boolean; onShoot:
           <Pressable
             key={i}
             disabled={busy || picked !== null}
-            onPress={() => { buzz('tap'); setPicked(i); fired.current = true; onShoot(i); }}
+            onPress={() => { kick(); setPicked(i); fired.current = true; onShoot(i); }}
             accessibilityRole="button"
             accessibilityLabel={`${LETTERS[i]}: ${o}`}
             style={({ pressed }) => [st.option, { borderColor: picked === i ? fg() : wash(0.14), backgroundColor: pressed || picked === i ? wash(0.14) : shade(0.28), opacity: picked !== null && picked !== i ? 0.5 : 1 }]}
