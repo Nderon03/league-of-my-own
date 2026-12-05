@@ -269,6 +269,11 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       (mine as Row).bold = !!a.p_on;
       return null;
     }
+    case 'sports_brain': return [
+      { rank: 1, user_id: 'demo-ada', display_name: 'Ada', brain: 251, apps: 3, wrestling: 88, f1: 79, football: 84 },
+      { rank: 2, user_id: ME, display_name: 'You', brain: 155, apps: 2, wrestling: null, football: 74, f1: 81 },
+      { rank: 3, user_id: 'demo-bo', display_name: 'Bo', brain: 97, apps: 1, wrestling: null, f1: 97, football: null },
+    ];
     case 'my_club': return [];
     case 'pick_bonuses': return [];
     case 'make_live_call': return fail('call_closed');

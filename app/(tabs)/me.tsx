@@ -16,6 +16,7 @@ import { CardEditor } from '@/components/CardEditor';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
 import { CollectionButton } from '@/components/Collection';
+import { SportsBrain } from '@/components/SportsBrain';
 import { HowItWorksButton } from '@/components/Intro';
 import { collectionFor } from '@/lib/collection';
 import { PlayerCard } from '@/components/PlayerCard';
@@ -77,6 +78,7 @@ export default function Me() {
         <HowItWorksButton />
       </Card>
 
+      <SportsBrain here="football" />
       <RecapButton />
 
       <View style={{ gap: space(3) }}>
