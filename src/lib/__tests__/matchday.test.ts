@@ -1,4 +1,4 @@
-import { byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
+import { liveLabel, byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
 import type { Match } from '../types';
 
 const H = 3_600_000;
@@ -112,5 +112,16 @@ describe('the live clock on the card', () => {
   it('drops back to plain LIVE rather than show an old minute', () => {
     expect(liveClock({ ...base, live_clock: "68'", live_clock_at: '2026-12-05T13:35:00Z' }, now)).toBeNull();
     expect(liveClock(base, now)).toBeNull();
+  });
+});
+
+describe('liveLabel', () => {
+  it('reads like a scoreboard', () => {
+    expect(liveLabel(null)).toBe('LIVE');
+    expect(liveLabel("68'")).toBe("LIVE 68'");
+    expect(liveLabel("45'+2'")).toBe("LIVE 45'+2'");
+    expect(liveLabel('HT')).toBe('HALF TIME');
+    expect(liveLabel('Delay')).toBe('DELAYED');
+    expect(liveLabel('Susp')).toBe('SUSP');
   });
 });

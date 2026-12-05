@@ -153,3 +153,7 @@ export function livePoints(m: Match, p: Pick<Prediction, 'home' | 'away'> | unde
   if (!p || m.live_home == null || m.live_away == null) return null;
   return matchPoints(p.home, p.away, m.live_home, m.live_away);
 }
+
+/** "LIVE 68'", "HALF TIME", "DELAYED"; plain "LIVE" with no fresh reading. */
+export const liveLabel = (clock: string | null) =>
+  !clock ? 'LIVE' : clock === 'HT' ? 'HALF TIME' : /^\d/.test(clock) ? `LIVE ${clock}` : /^delay/i.test(clock) ? 'DELAYED' : clock.toUpperCase();

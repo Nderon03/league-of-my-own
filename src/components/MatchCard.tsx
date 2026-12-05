@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { c, font, radius, themed } from '@/theme/tokens';
 import type { Match, Prediction, Team } from '@/lib/types';
-import { liveClock, livePoints, pointsFor, stateOf } from '@/lib/matchday';
+import { liveClock, liveLabel, livePoints, pointsFor, stateOf } from '@/lib/matchday';
 import { matchPoints } from '@/lib/progress';
 import type { MatePick } from '@/lib/data';
 import { PicksWithReactions } from './Reactions';
@@ -304,7 +304,7 @@ function LiveTag({ clock }: { clock: string | null }) {
   return (
     <View style={[st.tag, { backgroundColor: c.push, paddingHorizontal: 8 }]}>
       <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF', opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }} />
-      <Text style={[st.tagText, { color: '#FFFFFF' }]}>{clock ? (clock === 'HT' ? 'HALF TIME' : `LIVE ${clock}`) : 'LIVE'}</Text>
+      <Text style={[st.tagText, { color: '#FFFFFF' }]}>{liveLabel(clock)}</Text>
     </View>
   );
 }
