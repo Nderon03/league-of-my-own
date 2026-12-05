@@ -24,6 +24,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
 import { ResultsMoment } from '@/components/ResultsMoment';
 import { TopBinsPromo } from '@/components/TopBinsPromo';
+import { YourWeekHere } from '@/components/YourWeekHere';
 import { ClubNews, PickYourClub } from '@/components/YourClub';
 import { Intro } from '@/components/Intro';
 import { WeekWin } from '@/components/WeekWin';
@@ -154,6 +155,7 @@ export default function MatchdayScreen() {
         </View>
 
         <PickYourClub />
+        <YourWeekHere matches={matches.data} preds={preds.data} teams={teams.data} />
         {matches.isError ? <LoadError error={matches.error} onRetry={() => matches.refetch()} /> : null}
 
         {round ? (
