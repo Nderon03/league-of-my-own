@@ -1,7 +1,7 @@
 import plTeams from './fixtures/pl-teams.json';
 import clTeams from './fixtures/cl-teams.json';
 import plMatches from './fixtures/pl-matches.json';
-import { clResults, lockTime, matchRow, ninetyMinutes, playerRows, plResults, seasonOver, teamRow, topScorers } from '../feed';
+import { clResults, lockTime, matchRow, ninetyMinutes, playerRows, plResults, rankMap, seasonOver, teamRow, topScorers } from '../feed';
 import { coloursFor, inkOn, parseClubColours, sameClub } from '../colours';
 
 describe('teams', () => {
@@ -52,6 +52,18 @@ describe('matches', () => {
     expect(live.home_goals).toBeNull();
     expect([live.live_home, live.live_away]).toEqual([1, 0]);
     expect(rows.every((r) => r.status === 'IN_PLAY' || (r.live_home === null && r.live_away === null))).toBe(true);
+  });
+
+  it('keeps the half-time score once a match is over, and reads table positions', () => {
+    const done = matchRow({ ...plMatches.matches[0], status: 'FINISHED', score: { duration: 'REGULAR', fullTime: { home: 2, away: 2 }, halfTime: { home: 0, away: 1 } } }, 'PL', 2026);
+    expect([done.ht_home, done.ht_away]).toEqual([0, 1]);
+    const live = matchRow({ ...plMatches.matches[0], status: 'PAUSED', score: { duration: 'REGULAR', fullTime: { home: 0, away: 1 }, halfTime: { home: 0, away: 1 } } }, 'PL', 2026);
+    expect([live.ht_home, live.ht_away]).toEqual([null, null]);
+    expect(rankMap({ standings: [
+      { type: 'TOTAL', table: [{ position: 1, team: { id: 57 } }, { position: 2, team: { id: 65 } }] },
+      { type: 'HOME', table: [{ position: 1, team: { id: 65 } }] },
+    ] })).toEqual({ '57': 1, '65': 2 });
+    expect(rankMap(null)).toEqual({});
   });
 
   it('extra time and penalties never count: the 90-minute score does', () => {

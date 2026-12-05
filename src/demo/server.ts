@@ -261,6 +261,17 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       db.predictions.push({ user_id: ME, match_id: a.p_match, home: h, away: aw, predicted_at: new Date().toISOString() });
       return null;
     }
+    case 'set_bold': {
+      const m = db.matches.find((x) => x.id === a.p_match) ?? fail('no_such_match');
+      if (started((m as Row).id)) fail('locked');
+      const mine = db.predictions.find((p) => p.user_id === ME && p.match_id === a.p_match) ?? fail('no_prediction');
+      if (a.p_on) for (const p of db.predictions) if (p.user_id === ME && p.match_id !== a.p_match && db.matches.find((x) => x.id === p.match_id)?.matchday === (m as Row).matchday) p.bold = false;
+      (mine as Row).bold = !!a.p_on;
+      return null;
+    }
+    case 'my_club': return [];
+    case 'pick_bonuses': return [];
+    case 'make_live_call': return fail('call_closed');
     case 'clear_prediction':
       if (started(a.p_match)) fail('locked');
       db.predictions = db.predictions.filter((p) => !(p.user_id === ME && p.match_id === a.p_match));

@@ -22,7 +22,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
 import { doneRounds, matchPoints, resultsMessage, type DoneRound } from '../_shared/football/results.ts';
 import { bestMove, withRound, type GroupTotals } from '../_shared/football/movement.ts';
-import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
+import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, rankMap, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
 type Db = SupabaseClient<any, any, any>;
@@ -136,6 +136,15 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
     const on = rows.filter((r) => r.live_home !== null).length;
     log.push(`${id}: ${rows.length} matches (${done} played${on ? `, ${on} on now` : ''})`);
     if (id === 'PL') plKickoffs.push(...rows.map((r) => r.kickoff));
+    // 3b. table positions before kick-off (for the upset meter), every 3 hours
+    const standings = await cached(db, `/competitions/${id}/standings?season=${c.season}`, 3 * HOUR, now, force).catch(() => null);
+    if (standings) {
+      const ranks = rankMap(standings);
+      if (Object.keys(ranks).length) {
+        const { data: n } = await db.rpc('set_team_ranks', { p_competition: id, p_ranks: ranks });
+        if (n) log.push(`${id}: table positions on ${n} upcoming match(es)`);
+      }
+    }
     // 5. the end of the season
     if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
     // 8. results pushes for rounds that have just finished

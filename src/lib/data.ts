@@ -110,7 +110,7 @@ function useMyPredictionsFromServer(comp: CompId, userId: string | null) {
     enabled: !!userId,
     queryFn: async () => {
       const rows = await q<(Prediction & { matches: { competition_id: string } | null })[]>(
-        supabase.from('predictions').select('user_id, match_id, home, away, predicted_at, matches!inner(competition_id)').eq('user_id', userId!).eq('matches.competition_id', comp),
+        supabase.from('predictions').select('user_id, match_id, home, away, predicted_at, bold, matches!inner(competition_id)').eq('user_id', userId!).eq('matches.competition_id', comp),
       );
       return new Map(rows.map(({ matches: _m, ...p }) => [p.match_id, p as Prediction]));
     },

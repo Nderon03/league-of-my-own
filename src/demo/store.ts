@@ -125,3 +125,15 @@ export function simulateMatchday(): string {
 
 export const demoSession = { access_token: 'demo', refresh_token: 'demo', expires_in: 3600, token_type: 'bearer', user: { id: ME, email: 'demo@leagueofmyown.app' } };
 export { id as newId };
+
+// ── bonuses: table positions on upcoming matches, a derby, a bold call ─────────────────────────
+db.derbies = [];
+db.live_calls = [];
+{
+  const upcoming = db.matches.filter((m) => m.competition_id === 'PL' && Date.parse(m.kickoff as string) > now && m.home_team_id != null).slice(0, 10);
+  upcoming.forEach((m, i) => { m.home_rank = [17, 3, 9, 14, 2, 11, 19, 6, 8, 12][i]; m.away_rank = [2, 6, 10, 4, 15, 12, 1, 7, 18, 5][i]; });
+  const d = upcoming[1];
+  if (d) db.derbies.push({ team_a: Math.min(d.home_team_id as number, d.away_team_id as number), team_b: Math.max(d.home_team_id as number, d.away_team_id as number), name: 'Demo derby' });
+  const mine = db.predictions.find((p) => p.user_id === ME && upcoming.some((m) => m.id === p.match_id));
+  if (mine) mine.bold = true;
+}

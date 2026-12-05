@@ -17,6 +17,8 @@ export interface MatchRow {
   home_team_id: number | null; away_team_id: number | null; home_goals: number | null; away_goals: number | null;
   /** the score as it stands while it's on (never counts for points) */
   live_home: number | null; live_away: number | null;
+  /** the half-time score, once the match is over (for half-time calls) */
+  ht_home: number | null; ht_away: number | null;
 }
 
 /** Shorter, friendlier names than the feed's ("Brighton Hove" → "Brighton"). */
@@ -54,6 +56,7 @@ export function matchRow(m: Json, comp: CompetitionId, season: number): MatchRow
     // a live score isn't a result: only a finished match gets one
     home_goals: finished ? g.home : null, away_goals: finished ? g.away : null,
     live_home: on ? m.score?.fullTime?.home ?? 0 : null, live_away: on ? m.score?.fullTime?.away ?? 0 : null,
+    ht_home: finished ? m.score?.halfTime?.home ?? null : null, ht_away: finished ? m.score?.halfTime?.away ?? null : null,
   };
 }
 
@@ -108,4 +111,13 @@ export function clResults(matches: Json[], scorers: Json[]): Record<string, numb
     top_scorer: topScorers(scorers),
     top_assists: topAssists(scorers),
   };
+}
+
+/** League positions from a standings response ({ "team id": position }); the overall table only. */
+export function rankMap(standings: Json | null): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const t of (standings?.standings ?? []).filter((s: Json) => s.type === 'TOTAL').flatMap((s: Json) => s.table ?? [])) {
+    if (t?.team?.id && t.position) out[String(t.team.id)] = t.position;
+  }
+  return out;
 }

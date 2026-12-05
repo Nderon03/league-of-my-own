@@ -13,6 +13,9 @@ import { useFriendships, useGroupMates, useMatchPredictions, useMyPredictions, u
 import { isFinished, pointsFor, stateOf } from '@/lib/matchday';
 import { useNow, when } from '@/lib/format';
 import { MatchCard, PointsBadge, sideColours } from '@/components/MatchCard';
+import { MatchExtras } from '@/components/MatchExtras';
+import { useDerbies, useMakeLiveCall, useMyBonuses, useMyClub, useMyLiveCalls, useSetBold } from '@/lib/bonuses';
+import { derbyKey } from '@/lib/bonusRules';
 import { KitBadge } from '@/components/Art';
 import { TierRing } from '@/components/TierRing';
 import { lookFor } from '@/lib/cosmetics';
@@ -20,7 +23,7 @@ import { Button, Card, ErrorText, Label, LoadError, Loading, Mono, P, Row, Scree
 import { peek } from '@/components/CardPeek';
 import { useScoreDrafts } from '@/lib/drafts';
 import { useAuth } from '@/providers/AuthProvider';
-import type { Match } from '@/lib/types';
+import type { Match, Prediction, Team } from '@/lib/types';
 import { c, font, radius, space } from '@/theme/tokens';
 
 export default function MatchScreen() {
@@ -53,6 +56,7 @@ export default function MatchScreen() {
         onEdit={(side) => d.setEditing(side ? { id: m.id, side: side === 'confirm' ? null : side } : null)} onType={(side, n) => d.type(m.id, side, n)}
         confirmLabel={submit.isPending ? 'Sending' : 'Submit'}
         onConfirm={() => { const x = d.drafts[m.id]; if (x && x.h !== null && x.a !== null) submit.mutate({ match: m.id, home: x.h, away: x.a }, { onSuccess: () => { d.drop([m.id]); d.setEditing(null); } }); }}
+        extras={<Extras m={m} home={home} away={away} prediction={d.drafts[m.id] ? undefined : mine.data?.get(m.id)} now={now} />}
       />
       <ErrorText error={submit.error} />
       <Mono size={11.5} color={c.faint} style={{ textAlign: 'center' }}>{when(m.kickoff).toUpperCase()}{stateOf(m, now) === 'open' ? ' · CHANGE IT UNTIL KICK-OFF' : ''}</Mono>
@@ -122,5 +126,32 @@ function Mates({ match }: { match: Match }) {
         <Card><P muted style={{ fontSize: 13.5 }}>None of your friends or group-mates predicted this one. Add some from the Tables tab.</P></Card>
       )}
     </View>
+  );
+}
+
+function Extras({ m, home, away, prediction, now }: { m: Match; home?: Team; away?: Team; prediction?: Prediction; now: number }) {
+  const { profile } = useAuth();
+  const derbies = useDerbies();
+  const club = useMyClub();
+  const bonuses = useMyBonuses(m.competition_id, m.matchday);
+  const calls = useMyLiveCalls(now >= Date.parse(m.kickoff) ? [m.id] : []);
+  const makeCall = useMakeLiveCall();
+  const setBold = useSetBold(m.competition_id);
+  return (
+    <>
+      <MatchExtras
+        match={m} home={home} away={away} prediction={prediction} now={now}
+        derby={derbies.data?.get(derbyKey(m.home_team_id, m.away_team_id)) ?? null}
+        club={!!club.data?.team_id && (club.data.team_id === m.home_team_id || club.data.team_id === m.away_team_id)}
+        bonus={bonuses.data?.get(m.id)}
+        liveCall={calls.data?.get(m.id) ?? null}
+        onBold={(on) => setBold.mutate({ match: m.id, on })}
+        onLiveCall={(call) => makeCall.mutate({ match: m.id, call })}
+        accent={m.competition_id === 'CL' ? '#4F7BFF' : '#00FF85'}
+        me={profile?.display_name}
+        event={`${m.competition_id === 'CL' ? 'Champions League' : 'Premier League'}${m.matchday ? ` · Matchday ${m.matchday}` : ''}`}
+      />
+      {makeCall.error || setBold.error ? <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}><ErrorText error={makeCall.error ?? setBold.error} /></View> : null}
+    </>
   );
 }

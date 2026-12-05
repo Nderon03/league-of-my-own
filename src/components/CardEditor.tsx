@@ -3,6 +3,7 @@
  * Colours, Scene (background + moving effect), Title and Details, every option a real preview. Anything locked can still be tried on (the preview says what opens it);
  * saving keeps only what you've unlocked.
  */
+import { useMyClub } from '@/lib/bonuses';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -265,6 +266,7 @@ export function CardEditor({ name, username, info, streak, allBadges = [], showc
             {numberProblem ? <P style={{ fontSize: 12.5, color: c.caution, marginTop: -space(2) }}>{numberProblem}</P> : <P faint style={{ fontSize: 12, marginTop: -space(2) }}>The 10 is earned at level {NUMBER_LEVEL[10]}, the 7 at level {NUMBER_LEVEL[7]}.{n && !numberOk(n, info.level) ? ' Not yours yet!' : ''}</P>}
             <View style={{ gap: space(2) }}>
               <Label>The club you support</Label>
+              <ClubNote />
               {fav ? (
                 <Row gap={2}>
                   <Ionicons name="heart" size={14} color={c.primary} />
@@ -377,5 +379,17 @@ function MiniCard({ look }: { look: Look }) {
       <CardPattern look={look} width={w} height={h} />
       <CardEffect look={look} width={w} height={h} />
     </View>
+  );
+}
+
+/** Your club scores double: when it counts from, and when it can next change. */
+function ClubNote() {
+  const club = useMyClub();
+  const next = club.data?.next_change ? Date.parse(club.data.next_change) : 0;
+  return (
+    <P faint style={{ fontSize: 12, marginTop: -space(1) }}>
+      Your club’s games score double points (you never lose points for it). You can switch club once every 30 days.
+      {next > Date.now() ? ` Next switch from ${new Date(next).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.` : ''}
+    </P>
   );
 }

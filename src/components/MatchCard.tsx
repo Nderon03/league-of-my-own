@@ -73,9 +73,11 @@ export interface MatchCardProps {
   accent?: string;
   /** friends' and group-mates' picks, once it's kicked off */
   mates?: MatePick[];
+  /** bonuses, bold call, half-time call (under the card) */
+  extras?: React.ReactNode;
 }
 
-export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onConfirm, confirmLabel = 'Confirm', onOpen, stars, accent = c.primary, mates }: MatchCardProps) {
+export function MatchCard({ match, home, away, prediction, now, draft, editing = null, onEdit, onType, onConfirm, confirmLabel = 'Confirm', onOpen, stars, accent = c.primary, mates, extras }: MatchCardProps) {
   const state = stateOf(match, now);
   const open = state === 'open' && !!onType;
   const [hc, ac] = sideColours(home, away);
@@ -135,6 +137,7 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
         </View>
         {mates?.length && state !== 'open' ? <MatesRow mates={mates} match={match} live={live} home={home?.short_name ?? 'Home'} away={away?.short_name ?? 'Away'} mine={prediction} /> : null}
       </Wrap>
+      {extras}
 
       {open && editing ? (
         <View style={st.panel}>

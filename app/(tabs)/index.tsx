@@ -16,6 +16,10 @@ import { useHint } from '@/lib/hints';
 import { byDay, countdown, currentRoundIndex, dueSoon, foldable, isOpen, pointsFor, roundsOf, startRoundIndex, summarise, type Round } from '@/lib/matchday';
 import { CompBackdrop, CompSwitch, PointsKey } from '@/components/Stadium';
 import { MatchCard } from '@/components/MatchCard';
+import { MatchExtras } from '@/components/MatchExtras';
+import { useDerbies, useMakeLiveCall, useMyBonuses, useMyClub, useMyLiveCalls, useSetBold } from '@/lib/bonuses';
+import { derbyKey } from '@/lib/bonusRules';
+import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
 import { Intro } from '@/components/Intro';
 import { WeekWin } from '@/components/WeekWin';
@@ -60,6 +64,13 @@ export default function MatchdayScreen() {
   const round = rounds[index];
   const started = useMemo(() => (round?.matches ?? []).filter((m) => Date.parse(m.kickoff) <= now).map((m) => m.id), [round, now]);
   const mates = useMatesPicks(started);
+  const { profile } = useAuth();
+  const derbies = useDerbies();
+  const club = useMyClub();
+  const bonuses = useMyBonuses(comp, round?.matchday ?? null);
+  const liveCalls = useMyLiveCalls(started);
+  const makeCall = useMakeLiveCall();
+  const setBold = useSetBold(comp);
   const [hintOn, hintDone] = useHint('score');
   const hintMatch = hintOn && !d.pending ? round?.matches.find((m) => isOpen(m, now) && !preds.data?.has(m.id))?.id : undefined;
 
@@ -200,6 +211,24 @@ export default function MatchdayScreen() {
                       onConfirm={() => d.confirm(m.id)}
                       onOpen={() => { if (Date.now() - swipedAt.current > 400) router.push(`/match/${m.id}`); }}
                       mates={mates.get(m.id)}
+                      extras={
+                        <MatchExtras
+                          match={m}
+                          home={m.home_team_id ? teams.data?.get(m.home_team_id) : undefined}
+                          away={m.away_team_id ? teams.data?.get(m.away_team_id) : undefined}
+                          prediction={d.drafts[m.id] ? undefined : preds.data?.get(m.id)}
+                          now={now}
+                          derby={derbies.data?.get(derbyKey(m.home_team_id, m.away_team_id)) ?? null}
+                          club={!!club.data?.team_id && (club.data.team_id === m.home_team_id || club.data.team_id === m.away_team_id)}
+                          bonus={bonuses.data?.get(m.id)}
+                          liveCall={liveCalls.data?.get(m.id) ?? null}
+                          onBold={(on) => setBold.mutate({ match: m.id, on })}
+                          onLiveCall={(call) => makeCall.mutate({ match: m.id, call })}
+                          accent={theme.accent}
+                          me={profile?.display_name}
+                          event={`${comp === 'CL' ? 'Champions League' : 'Premier League'} · ${round.label}`}
+                        />
+                      }
                     />
                     </View>
                   ))}
