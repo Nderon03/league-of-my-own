@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeButton } from '@/components/HomeButton';
 import { Ionicons } from '@expo/vector-icons';
 import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
 import { useComp } from '@/lib/compStore';
@@ -55,7 +56,7 @@ export default function SeasonScreen() {
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries(); setRefreshing(false); }} tintColor="#FFFFFF" />}
       >
-        <Text style={st.kicker}>SEASON {competition.data ? `${competition.data.season}/${String(competition.data.season + 1).slice(2)}` : ''}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><HomeButton /><Text style={st.kicker}>SEASON {competition.data ? `${competition.data.season}/${String(competition.data.season + 1).slice(2)}` : ''}</Text></View>
         <Text style={st.title}>CALL THE SEASON</Text>
         <CompSwitch value={comp} onChange={setComp} />
 

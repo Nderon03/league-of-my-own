@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeButton } from '@/components/HomeButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCompetition, useFriendships, useLeaderboard, useMyGroups } from '@/lib/data';
@@ -50,7 +51,7 @@ export default function Tables() {
         contentContainerStyle={{ paddingTop: insets.top + space(3), paddingBottom: space(16), paddingHorizontal: space(4), gap: space(4), maxWidth: 640, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries(); setRefreshing(false); }} tintColor="#FFFFFF" />}
       >
-        <Text style={st.title}>TABLES</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><HomeButton /><Text style={st.title}>TABLES</Text></View>
         <CompSwitch value={comp} onChange={setComp} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

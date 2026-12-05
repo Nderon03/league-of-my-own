@@ -3,6 +3,7 @@ import { useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { c, font } from '@/theme/tokens';
+import { HomeButton } from '@/components/HomeButton';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 const icon = (on: Icon, off: Icon) => ({ color, focused, size }: { color: string; focused: boolean; size: number }) => <Ionicons name={focused ? on : off} color={color} size={size - 2} />;
@@ -11,7 +12,9 @@ export default function TabsLayout() {
   const narrow = useWindowDimensions().width < 360;
   return (
     <Tabs
-      screenOptions={{
+      screenOptions={({ route }) => ({
+        // every tab but home gets a house, top left, to jump straight back
+        headerLeft: route.name === 'index' ? undefined : () => <HomeButton inHeader />,
         headerStyle: { backgroundColor: c.bg },
         headerTintColor: c.text,
         headerTitleStyle: { fontFamily: font.display, fontSize: 22, letterSpacing: 0.4 },
@@ -23,7 +26,7 @@ export default function TabsLayout() {
         // narrow phones: smaller labels so everything fits
         tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: narrow ? 9.5 : 11, lineHeight: narrow ? 13 : 15 },
         sceneStyle: { backgroundColor: c.bg },
-      }}
+      })}
     >
       <Tabs.Screen name="index" options={{ title: 'Matchday', headerShown: false, tabBarIcon: icon('football', 'football-outline') as never }} />
       <Tabs.Screen name="season" options={{ title: 'Season', headerShown: false, tabBarIcon: icon('trophy', 'trophy-outline') as never }} />

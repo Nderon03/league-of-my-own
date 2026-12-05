@@ -11,7 +11,7 @@ import { useFonts, TitilliumWeb_400Regular, TitilliumWeb_600SemiBold, TitilliumW
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { H1, Loading, P, Screen } from '@/components/ui';
-import { BackButton } from '@/components/BackButton';
+import { BackHome } from '@/components/HomeButton';
 import { Splash } from '@/components/Splash';
 import { ConfirmProvider } from '@/components/Confirm';
 import { c, font } from '@/theme/tokens';
@@ -88,12 +88,12 @@ function Gate() {
       <Stack.Screen name="sign-up" options={{ headerShown: false }} />
       <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       <Stack.Screen name="reset-password" options={{ headerShown: false }} />
-      <Stack.Screen name="match/[id]" options={{ title: '', headerLeft: () => <BackButton fallback="/" /> }} />
-      <Stack.Screen name="group/[id]" options={{ title: 'Group', headerLeft: () => <BackButton fallback="/groups" /> }} />
-      <Stack.Screen name="join/[code]" options={{ title: 'Join group', headerLeft: () => <BackButton fallback="/groups" /> }} />
-      <Stack.Screen name="friends" options={{ title: 'Friends', headerLeft: () => <BackButton fallback="/groups" /> }} />
-      <Stack.Screen name="player/[id]" options={{ title: '', headerLeft: () => <BackButton fallback="/" /> }} />
-      <Stack.Screen name="admin/index" options={{ title: 'The gaffer', headerLeft: () => <BackButton fallback="/me" /> }} />
+      <Stack.Screen name="match/[id]" options={{ title: '', headerLeft: () => <BackHome fallback="/" /> }} />
+      <Stack.Screen name="group/[id]" options={{ title: 'Group', headerLeft: () => <BackHome fallback="/groups" /> }} />
+      <Stack.Screen name="join/[code]" options={{ title: 'Join group', headerLeft: () => <BackHome fallback="/groups" /> }} />
+      <Stack.Screen name="friends" options={{ title: 'Friends', headerLeft: () => <BackHome fallback="/groups" /> }} />
+      <Stack.Screen name="player/[id]" options={{ title: '', headerLeft: () => <BackHome fallback="/" /> }} />
+      <Stack.Screen name="admin/index" options={{ title: 'The gaffer', headerLeft: () => <BackHome fallback="/me" /> }} />
     </Stack>
   );
 }

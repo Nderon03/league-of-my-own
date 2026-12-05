@@ -10,6 +10,7 @@ import { Animated, Easing, Platform, Pressable, RefreshControl, ScrollView, Shar
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeButton } from '@/components/HomeButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { COMP_THEME, c, font, radius, space, themed, fg, shade, wash } from '@/theme/tokens';
@@ -108,7 +109,7 @@ export default function TopBins() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await qc.invalidateQueries({ queryKey: ['tb-today'] }); await qc.invalidateQueries({ queryKey: ['tb-board'] }); setRefreshing(false); }} tintColor="#FFFFFF" />}
       >
         <View style={{ gap: 2 }}>
-          <Text style={st.kicker}>DAILY QUIZ{t ? ` · ${t.players} PLAYING TODAY` : ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}><HomeButton /><Text style={st.kicker}>DAILY QUIZ{t ? ` · ${t.players} PLAYING TODAY` : ''}</Text></View>
           <Text style={st.title} accessibilityRole="header">TOP <Text style={{ color: c.primary }}>BINS</Text></Text>
           {inPlay ? null : <Text style={st.sub}>Ten shots, 15 seconds each. Right answer: top bins. Wrong: off the bar. Be quick and keep a run going for more.</Text>}
         </View>
