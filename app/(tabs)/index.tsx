@@ -179,9 +179,15 @@ export default function MatchdayScreen() {
                     </Pressable>
                   );
                 }
+                const refold = foldable(day.matches, round.matches);
                 return (
                 <View key={day.day} style={{ gap: space(2) }}>
-                  {day.matches.some((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED') ? (
+                  {refold ? (
+                    <Pressable onPress={() => setUnfolded((u) => ({ ...u, [day.day]: false }))} accessibilityRole="button" accessibilityLabel={`Close ${day.day}'s games`} hitSlop={8} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={st.day}>{day.day.toUpperCase()}</Text>
+                      <Ionicons name="chevron-up" size={16} color={fg(0.6)} />
+                    </Pressable>
+                  ) : day.matches.some((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED') ? (
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Text style={st.day}>{day.day.toUpperCase()}</Text>
                       <UpdatedAgo at={matches.dataUpdatedAt} />

@@ -141,11 +141,9 @@ export const foldable = (day: Match[], round: Match[]) => day.every(isFinished) 
  * The round to open on: one with a game on now, else the first from this week on with a game you
  * haven't called yet, else this week.
  */
-export function startRoundIndex(rounds: Round[], preds: Map<number, unknown> | undefined, now: number): number {
-  const cur = currentRoundIndex(rounds, now);
-  if (!preds || rounds[cur]?.matches.some((m) => isLive(m, now))) return cur;
-  for (let i = cur; i < rounds.length; i++) if (rounds[i].matches.some((m) => isOpen(m, now) && !preds.has(m.id))) return i;
-  return cur;
+export function startRoundIndex(rounds: Round[], _preds: Map<number, unknown> | undefined, now: number): number {
+  // always the current matchday (not the next one, even once you've called every game)
+  return currentRoundIndex(rounds, now);
 }
 
 /** Points as it stands while a game's on (null if you didn't call it or there's no live score). */

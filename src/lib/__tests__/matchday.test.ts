@@ -89,10 +89,12 @@ describe('which round to open, and live points', () => {
   const mk = (id: number, kickoff: string, status = 'TIMED', g: number | null = null) => ({ id, kickoff, status, home_team_id: 1, away_team_id: 2, home_goals: g, away_goals: g, competition_id: 'PL', season: 2026, matchday: 1, stage: 'REGULAR_SEASON' });
   const r = (key: string, ms: ReturnType<typeof mk>[]) => ({ key, label: key, short: key, matches: ms, first: Math.min(...ms.map((m) => Date.parse(m.kickoff))), last: Math.max(...ms.map((m) => Date.parse(m.kickoff))) });
   const rounds = [r('a', [mk(1, '2026-12-05T12:00:00Z')]), r('b', [mk(2, '2026-12-12T12:00:00Z')])];
-  test('this week while it has a game to call; the next week once this one is all called', () => {
+  test('always the current matchday, even once every game in it is called', () => {
     expect(startRoundIndex(rounds, new Map(), now)).toBe(0);
-    expect(startRoundIndex(rounds, new Map([[1, {}]]), now)).toBe(1);
+    expect(startRoundIndex(rounds, new Map([[1, {}]]), now)).toBe(0);
     expect(startRoundIndex(rounds, new Map([[1, {}], [2, {}]]), now)).toBe(0);
+    // once this week is over, the next one is current
+    expect(startRoundIndex(rounds, new Map(), Date.parse('2026-12-08T10:00:00Z'))).toBe(1);
   });
   test('points as it stands', () => {
     const m = { ...mk(3, '2026-12-05T09:00:00Z', 'IN_PLAY'), live_home: 1, live_away: 0 };
