@@ -36,6 +36,8 @@ const DARK = {
   bad: '#FF6B6B',
   badSoft: 'rgba(255,107,107,0.12)',
   caution: '#FFD43B',
+  /** right result, wrong score (the reveal's orange outline) */
+  orange: '#FF9F43',
 
   silver: '#C9D3E6',
   bronze: '#D2925A',
@@ -76,6 +78,7 @@ const LIGHT: typeof DARK = {
   bad: '#C62828',
   badSoft: 'rgba(198,40,40,0.10)',
   caution: '#8A6200',
+  orange: '#B54708',
 
   silver: '#5E6B80',
   bronze: '#9A5B26',

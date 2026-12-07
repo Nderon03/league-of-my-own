@@ -3,6 +3,7 @@
  * still open to predict, and how you did. Pure; see __tests__/matchday.test.ts.
  */
 import type { Match, Prediction } from './types';
+import type { Bonus } from './bonusRules';
 import { matchPoints } from './progress';
 
 export interface Round { key: string; label: string; short: string; matchday: number | null; matches: Match[]; first: number; last: number }
@@ -167,4 +168,28 @@ export function doneRound(rounds: Round[], preds: Map<number, Pick<Prediction, '
     if (played.some((m) => preds?.has(m.id))) return r;
   }
   return null;
+}
+
+export type Verdict = 'exact' | 'result' | 'wrong';
+export interface RunRow { match: Match; pred: Prediction; verdict: Verdict; base: number; bonus: number; total: number; bonusParts: { label: string; pts: number }[] }
+
+/**
+ * The reveal's run-through: every finished match you called in the round, in kick-off order, with
+ * green (exact score), orange (right result) or red (wrong), its points and the bonuses on top
+ * (from the server's numbers when it has them).
+ */
+export function runThrough(round: Round, preds: Map<number, Prediction>, bonuses?: Map<number, Bonus>): { rows: RunRow[]; total: number } {
+  const rows: RunRow[] = [];
+  for (const m of round.matches) {
+    const pred = preds.get(m.id);
+    const base = pointsFor(m, pred);
+    if (!pred || base === null) continue;
+    const b = bonuses?.get(m.id);
+    const bonusParts = b ? [
+      { label: 'Your club ×2', pts: b.club }, { label: 'Derby ×2', pts: b.derby }, { label: 'Rarity', pts: b.rarity }, { label: 'Underdog', pts: b.upset },
+    ].filter((x) => x.pts) : [];
+    const bonus = bonusParts.reduce((n, x) => n + x.pts, 0);
+    rows.push({ match: m, pred, verdict: base === 5 ? 'exact' : base > 0 ? 'result' : 'wrong', base, bonus, total: base + bonus, bonusParts });
+  }
+  return { rows, total: rows.reduce((n, r) => n + r.total, 0) };
 }

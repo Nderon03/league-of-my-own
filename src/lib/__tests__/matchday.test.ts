@@ -1,4 +1,4 @@
-import { doneRound, liveLabel, byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, stateOf, summarise } from '../matchday';
+import { doneRound, liveLabel, byDay, countdown, currentRoundIndex, isLive, isOpen, liveClock, pointsFor, roundsOf, runThrough, stateOf, summarise } from '../matchday';
 import type { Match } from '../types';
 
 const H = 3_600_000;
@@ -140,5 +140,23 @@ describe('doneRound', () => {
   it('waits while a match is still to play', () => {
     const r = roundsOf([fin(1, '2026-12-05T15:00:00Z'), m({ id: 2, kickoff: '2026-12-08T20:00:00Z', status: 'TIMED', matchday: 14 })]);
     expect(doneRound(r, new Map([[1, { home: 1, away: 0 }]]), now)).toBeNull();
+  });
+});
+
+describe('the reveal run-through', () => {
+  it('green for the exact score, orange for the right result, red for wrong; bonuses on top; a tally', () => {
+    const f = (h: number, a: number, kick: number) => m({ matchday: 9, status: 'FINISHED', home_goals: h, away_goals: a, kickoff: new Date(base + kick * H).toISOString() });
+    const exact = f(2, 1, 2); const result = f(3, 0, 1); const wrong = f(0, 0, 3); const notCalled = f(1, 1, 4);
+    const open = m({ matchday: 9, kickoff: new Date(base + 48 * H).toISOString() });
+    const [round] = roundsOf([exact, result, wrong, notCalled, open]);
+    const p = (home: number, away: number) => ({ home, away }) as never;
+    const preds = new Map([[exact.id, p(2, 1)], [result.id, p(1, 0)], [wrong.id, p(1, 0)], [open.id, p(1, 1)]]);
+    const bonuses = new Map([[result.id, { match_id: result.id, base: 3, rarity: 0, derby: 0, club: 3, upset: 2 }]]);
+    const out = runThrough(round, preds, bonuses);
+    expect(out.rows.map((r) => [r.match.id, r.verdict, r.base, r.bonus, r.total])).toEqual([
+      [result.id, 'result', 3, 5, 8], [exact.id, 'exact', 5, 0, 5], [wrong.id, 'wrong', 0, 0, 0],
+    ]);
+    expect(out.rows[0].bonusParts).toEqual([{ label: 'Your club ×2', pts: 3 }, { label: 'Underdog', pts: 2 }]);
+    expect(out.total).toBe(13);
   });
 });

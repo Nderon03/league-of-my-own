@@ -22,16 +22,23 @@ function Chip({ icon, label, color = fg(0.85), bg = 'rgba(255,255,255,0.1)' }: {
   );
 }
 
-/** Three bars, lit by how big an upset it would be. */
-function UpsetMeter({ level, label }: { level: number; label: string }) {
+/** Three bars, lit by how big an upset it would be. Tap for what it means. */
+function UpsetMeter({ level, label, open, onPress }: { level: number; label: string; open: boolean; onPress: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' }} accessibilityLabel={`Upset meter ${level} of 3. ${label}`}>
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`Upset meter ${level} of 3. ${label}. What does this mean?`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: open ? 'rgba(255,213,74,0.22)' : 'rgba(255,255,255,0.1)' }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
         {[1, 2, 3].map((i) => <View key={i} style={{ width: 3, height: 4 + i * 3, borderRadius: 1, backgroundColor: i <= level ? '#FFD54A' : fg(0.25) }} />)}
       </View>
       <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: fg(0.85) }}>{label}</Text>
-    </View>
+      <Ionicons name="information-circle-outline" size={12} color={fg(0.7)} />
+    </Pressable>
   );
+}
+
+/** The underdog bonus, in a sentence: it's only paid to people who backed them. */
+export function upsetTip(team: string, points: number, draw: number): string {
+  return `${team} are the underdogs. If ${team} win, you get +${points} on top, but only if your prediction has ${team} winning.${draw ? ` Call a draw and it ends level: +${draw}.` : ''}`;
 }
 
 export interface MatchExtrasProps {
@@ -58,12 +65,13 @@ export function MatchExtras({ match, home, away, prediction, now, derby, club, b
   const an = away?.short_name ?? 'Away';
   const upset = upsetPreview(match.home_rank, match.away_rank);
   const lines = bonusLines(bonus);
+  const [tip, setTip] = React.useState(false);
   const landed = final && !!prediction?.bold && (bonus?.base ?? 0) > 0;
 
   const chips: React.ReactNode[] = [];
   if (derby) chips.push(<Chip key="d" icon="flame" label={`${derby.toUpperCase()} · ×2`} color="#FFFFFF" bg="rgba(210,48,44,0.75)" />);
   if (club) chips.push(<Chip key="c" icon="heart" label="YOUR CLUB · ×2" color="#FFFFFF" bg="rgba(255,255,255,0.18)" />);
-  if (!started && upset) chips.push(<UpsetMeter key="u" level={upset.points} label={`${upset.side === 'home' ? hn : an} win +${upset.points}`} />);
+  if (!started && upset) chips.push(<UpsetMeter key="u" level={upset.points} label={`${upset.side === 'home' ? hn : an} win +${upset.points}`} open={tip} onPress={() => setTip((v) => !v)} />);
   if (!started && prediction && onBold) {
     chips.push(
       <Pressable key="b" onPress={() => onBold(!prediction.bold)} accessibilityRole="switch" accessibilityState={{ checked: !!prediction.bold }} aria-checked={!!prediction.bold} accessibilityLabel="Bold call" hitSlop={6}
@@ -80,6 +88,7 @@ export function MatchExtras({ match, home, away, prediction, now, derby, club, b
   return (
     <View style={{ gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
       {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>{chips}</View> : null}
+      {tip && upset && !started ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: fg(0.85), textAlign: 'center' }}>{upsetTip(upset.side === 'home' ? hn : an, upset.points, upset.draw)}</Text> : null}
 
       {final && (lines.length || prediction?.bold) ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
