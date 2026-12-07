@@ -6,6 +6,7 @@
  */
 import { ME, db, newId, tbToday } from './store';
 import { weekOf } from '../lib/battles';
+import { quickfireDemoRpc, type QuickfireBank } from '../blitz/quickfireDemo';
 
 type Row = Record<string, unknown>;
 interface Builder { url: URL; method: string; headers: Headers; body?: unknown; isMaybeSingle?: boolean }
@@ -248,6 +249,7 @@ function tbRpc(fn: string, a: Record<string, unknown>): unknown {
 export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 120));
   if (fn.startsWith('tb_')) return tbRpc(fn, a);
+  if (fn.startsWith('blitz_')) return quickfireDemoRpc(blitzBank(), fn, a);
   switch (fn) {
     case 'ensure_profile': return null;
     case 'username_available': return !db.profiles.some((p) => String(p.username).toLowerCase() === String(a.p_username).toLowerCase());
@@ -362,4 +364,17 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
     default:
       return fail(`Not available in the demo (${fn})`);
   }
+}
+
+let bank: QuickfireBank | null = null;
+/** Blitz in the demo: the Top Bins bank (minus questions that need the four options), and the demo friends */
+function blitzBank(): QuickfireBank {
+  if (bank) return bank;
+  bank = {
+    questions: db.tb_questions.filter((q) => q.active !== false && !/of these|\bnot\b|following/i.test(String(q.prompt)))
+      .map((q) => ({ id: String(q.id), prompt: String(q.prompt), answer: String(q.answer), difficulty: String(q.difficulty) })),
+    me: ME,
+    friends: db.profiles.filter((p) => p.id !== ME).slice(0, 4).map((p) => ({ id: p.id as string, name: p.display_name as string })),
+  };
+  return bank;
 }

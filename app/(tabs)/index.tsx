@@ -24,6 +24,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { UnlockMoment } from '@/components/UnlockMoment';
 import { ResultsMoment } from '@/components/ResultsMoment';
 import { TopBinsPromo } from '@/components/TopBinsPromo';
+import { BlitzPromo } from '@/blitz/BlitzPromo';
 import { YourWeekHere } from '@/components/YourWeekHere';
 import { ClubNews, PickYourClub } from '@/components/YourClub';
 import { Intro } from '@/components/Intro';
@@ -166,6 +167,7 @@ export default function MatchdayScreen() {
               <Summary round={round} preds={preds.data ?? new Map()} now={now} accent={theme.accent} comp={comp} />
               <SeasonNudge comp={comp} now={now} />
               <TopBinsPromo />
+              <BlitzPromo />
               <Battles />
               {byDay(round.matches).map((day) => {
                 const fold = foldable(day.matches, round.matches) && !unfolded[day.day];
