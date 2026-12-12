@@ -59,6 +59,15 @@ describe('summary', () => {
     const s = summarise(roundsOf([a, b, c])[0], preds, base);
     expect(s).toMatchObject({ total: 3, open: 2, predicted: 2, openUnpredicted: 1, points: 5, exact: 1, results: 1, settled: 1, nextKickoff: base + 2 * H });
   });
+  it('adds up what the games on now would give if they ended now, kept apart from banked points', () => {
+    const fin = m({ matchday: 6, status: 'FINISHED', home_goals: 2, away_goals: 0, kickoff: new Date(base - 5 * H).toISOString() });
+    const on1 = m({ matchday: 6, status: 'IN_PLAY', live_home: 1, live_away: 0, kickoff: new Date(base - H).toISOString() } as Partial<Match>);
+    const on2 = m({ matchday: 6, status: 'PAUSED', live_home: 0, live_away: 0, kickoff: new Date(base - H).toISOString() } as Partial<Match>);
+    const uncalled = m({ matchday: 6, status: 'IN_PLAY', live_home: 3, live_away: 3, kickoff: new Date(base - H).toISOString() } as Partial<Match>);
+    const p = (x: Match, home: number, away: number) => [x.id, { user_id: 'u', match_id: x.id, home, away, predicted_at: '' }] as const;
+    const s = summarise(roundsOf([fin, on1, on2, uncalled])[0], new Map([p(fin, 2, 0), p(on1, 1, 0), p(on2, 2, 1)]), base);
+    expect(s).toMatchObject({ points: 5, liveCalled: 2, livePoints: 5 });
+  });
   it('groups by day and counts down', () => {
     expect(byDay([m({}), m({}), m({ kickoff: new Date(base + 30 * H).toISOString() })])).toHaveLength(2);
     expect(countdown(26 * H + 5 * 60_000)).toBe('1d 2h');

@@ -126,7 +126,7 @@ export function MatchCard({ match, home, away, prediction, now, draft, editing =
             {state === 'final' || live ? (
               <View style={{ alignItems: 'center', gap: 3 }}>
                 <Text style={[st.result, live && { color: c.push }]}>{live ? match.live_home : match.home_goals}<Text style={st.dash}> – </Text>{live ? match.live_away : match.away_goals}</Text>
-                <Text style={st.yours}>{prediction ? `You ${prediction.home}–${prediction.away}${live && nowPts !== null ? ` · ${nowPts ? `+${nowPts}` : '0'} as it stands` : ''}` : 'No prediction'}</Text>
+                <Text style={st.yours}>{prediction ? `You ${prediction.home}–${prediction.away}${live && nowPts !== null ? ` · ${nowPts ? `+${nowPts}` : '0'} if it ended now` : ''}` : 'No prediction'}</Text>
               </View>
             ) : (
               <View style={st.scoreRow}>
@@ -368,6 +368,7 @@ function MatesRow({ mates, match, live, home, away, mine }: { mates: MatePick[];
 const toneOf = (pts: number | null) => (pts === 5 ? c.push : pts === 3 ? c.primary : undefined);
 
 /** +5 / +3 / 0, popping in the first time it's seen. */
+/** Live: an outline with "NOW" (what you'd get if it ended now), never the solid final badge. */
 export function PointsBadge({ points, live }: { points: number; live?: boolean }) {
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -376,8 +377,11 @@ export function PointsBadge({ points, live }: { points: number; live?: boolean }
   const col = points === 5 ? c.push : points === 3 ? c.primary : 'rgba(255,255,255,0.16)';
   const ink = points === 3 ? c.onPrimary : '#FFFFFF';
   return (
-    <Animated.View style={[st.pts, { backgroundColor: col, transform: [{ scale: pop }] }, live && { opacity: 0.75 }]}>
-      <Text style={[st.ptsText, { color: ink }]}>{points === 5 ? '+5' : points === 3 ? '+3' : '0'}</Text>
+    <Animated.View
+      style={[st.pts, { backgroundColor: col, transform: [{ scale: pop }] }, live && { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: points ? col : 'rgba(255,255,255,0.5)', paddingVertical: 1 }]}
+      accessibilityLabel={live ? `${points} points if it ended now` : undefined}
+    >
+      <Text style={[st.ptsText, { color: live ? '#FFFFFF' : ink }]}>{live ? 'NOW ' : ''}{points === 5 ? '+5' : points === 3 ? '+3' : '0'}</Text>
     </Animated.View>
   );
 }

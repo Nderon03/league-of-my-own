@@ -83,9 +83,13 @@ export function stateOf(m: Match, now: number): MatchState {
 export const pointsFor = (m: Match, p: Pick<Prediction, 'home' | 'away'> | undefined) =>
   p && isFinished(m) ? matchPoints(p.home, p.away, m.home_goals!, m.away_goals!) : null;
 
-export interface RoundSummary { total: number; open: number; predicted: number; openUnpredicted: number; points: number; exact: number; results: number; settled: number; nextKickoff: number | null }
+export interface RoundSummary {
+  total: number; open: number; predicted: number; openUnpredicted: number; points: number; exact: number; results: number; settled: number; nextKickoff: number | null;
+  /** games on now that you called, and what they'd add if they all ended as they stand (not banked) */
+  liveCalled: number; livePoints: number;
+}
 export function summarise(round: Round, preds: Map<number, Prediction>, now: number): RoundSummary {
-  const s: RoundSummary = { total: round.matches.length, open: 0, predicted: 0, openUnpredicted: 0, points: 0, exact: 0, results: 0, settled: 0, nextKickoff: null };
+  const s: RoundSummary = { total: round.matches.length, open: 0, predicted: 0, openUnpredicted: 0, points: 0, exact: 0, results: 0, settled: 0, nextKickoff: null, liveCalled: 0, livePoints: 0 };
   for (const m of round.matches) {
     const p = preds.get(m.id);
     if (p) s.predicted++;
@@ -96,6 +100,8 @@ export function summarise(round: Round, preds: Map<number, Prediction>, now: num
       if (s.nextKickoff === null || k < s.nextKickoff) s.nextKickoff = k;
     }
     const pts = pointsFor(m, p);
+    const lp = stateOf(m, now) === 'live' ? livePoints(m, p) : null;
+    if (lp !== null) { s.liveCalled++; s.livePoints += lp; }
     if (isFinished(m)) s.settled++;
     if (pts !== null) {
       s.points += pts;

@@ -1,4 +1,4 @@
-import { clockOf, clocksFor, readingOf, readingsFor, sameClub, withEspn } from '../clock';
+import { bbcClockOf, bbcClocksFor, bbcEvents, bbcUrl, clockOf, clocksFor, readingOf, readingsFor, sameClub, withEspn } from '../clock';
 
 const ev = (date: string, home: [string, string, string], away: [string, string, string], status: object) => ({
   date,
@@ -118,5 +118,42 @@ describe('the score as soon as it happens (ESPN ahead of football-data)', () => 
   it('nothing from ESPN: football-data as it is', () => {
     const row = fd('IN_PLAY', { live_home: 1, live_away: 0 });
     expect(withEspn(row, undefined, { status: 'IN_PLAY', home_goals: null, away_goals: null })).toBe(row);
+  });
+});
+
+describe('BBC Sport: the clock when ESPN has none', () => {
+  // the shape BBC sent for Man City v Chelsea, 28 minutes in (trimmed)
+  const event = (over: Record<string, unknown> = {}) => ({
+    status: 'MidEvent', startDateTime: '2026-12-12T17:30:00Z',
+    home: { fullName: 'Manchester City', shortName: 'Man City' }, away: { fullName: 'Chelsea', shortName: 'Chelsea' },
+    periodLabel: { value: "28'" }, ...over,
+  });
+  const body = { eventGroups: [{ secondaryGroups: [{ events: [event()] }] }] };
+  const ours = [{ id: 560689, kickoff: '2026-12-12T17:30:00Z', home: ['Manchester City FC', 'Man City', 'MCI'], away: ['Chelsea FC', 'Chelsea', 'CHE'] }];
+
+  it('reads the minute, added time and half-time', () => {
+    expect(bbcClockOf(event())).toBe("28'");
+    expect(bbcClockOf(event({ periodLabel: { value: "45'+2'" } }))).toBe("45'+2'");
+    expect(bbcClockOf(event({ periodLabel: { value: "90+4'" } }))).toBe("90'+4'");
+    expect(bbcClockOf(event({ periodLabel: { value: 'HT' } }))).toBe('HT');
+  });
+
+  it('never guesses: not on, or a label it does not know, gives no clock', () => {
+    expect(bbcClockOf(event({ status: 'PostEvent', periodLabel: { value: 'FT' } }))).toBeNull();
+    expect(bbcClockOf(event({ status: 'PreEvent', periodLabel: { value: '17:30' } }))).toBeNull();
+    expect(bbcClockOf(event({ periodLabel: { value: '28' } }))).toBeNull();
+    expect(bbcClockOf(event({ periodLabel: { value: 'Pens' } }))).toBeNull();
+  });
+
+  it('pins BBC matches to ours by kick-off and clubs (the right way round)', () => {
+    expect(bbcClocksFor(bbcEvents(body), ours).get(560689)).toBe("28'");
+    const swapped = { eventGroups: [{ events: [event({ home: { fullName: 'Chelsea' }, away: { fullName: 'Manchester City' } })] }] };
+    expect(bbcClocksFor(bbcEvents(swapped), ours).size).toBe(0);
+    expect(bbcClocksFor(bbcEvents({ eventGroups: [{ events: [event({ startDateTime: '2026-12-12T15:00:00Z' })] }] }), ours).size).toBe(0);
+  });
+
+  it('asks for the right competition and day', () => {
+    expect(bbcUrl('PL', '2026-12-12')).toContain('tournament%3Apremier-league');
+    expect(bbcUrl('CL', '2026-12-12')).toContain('selectedStartDate=2026-12-12');
   });
 });

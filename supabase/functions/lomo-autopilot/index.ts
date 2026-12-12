@@ -9,7 +9,8 @@
 //                   full time (after 90 minutes) show from ESPN straight away; football-data's
 //                   result takes over once it has one
 //  3c. Clock:       while a game is on, the real minute ("68'", "45'+2'", "HT") from ESPN's public
-//                   scoreboard; no reading means the card just says LIVE (never a guess)
+//                   scoreboard, or BBC Sport's when ESPN has none; no reading means the card just
+//                   says LIVE (never a guess)
 //  4. Lock:         season predictions lock at the first kick-off on New Year's Day
 //  5. Season:       when the last match is played, the season predictions are settled from the
 //                   final table and the scorers list (clean sheets and red cards: an admin confirms)
@@ -27,7 +28,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
 import { doneRounds, matchPoints, resultsMessage, type DoneRound } from '../_shared/football/results.ts';
 import { bestMove, withRound, type GroupTotals } from '../_shared/football/movement.ts';
-import { clocksFor, espnUrl, readingsFor, withEspn, type ClockMatch } from '../_shared/football/clock.ts';
+import { bbcClocksFor, bbcEvents, bbcUrl, clocksFor, espnUrl, readingsFor, withEspn, type ClockMatch } from '../_shared/football/clock.ts';
 import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, rankMap, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -227,7 +228,17 @@ async function espnNow(db: Db, comp: CompetitionId, rows: Row[], now: number, lo
   return { rows: out, events };
 }
 
-/** Saves each live match's clock; clears it once a match is no longer on. */
+/** BBC Sport's scores for each of these days (UTC dates). */
+async function bbcEventsFor(comp: CompetitionId, days: string[]): Promise<Json[]> {
+  const events: Json[] = [];
+  for (const day of [...new Set(days)]) {
+    const res = await fetch(bbcUrl(comp, day), { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+    if (res.ok) events.push(...bbcEvents(await res.json()));
+  }
+  return events;
+}
+
+/** Saves each live match's clock (ESPN, else BBC Sport); clears it once a match is no longer on. */
 async function clocks(db: Db, comp: CompetitionId, rows: Row[], now: number, log: string[], known?: Json[]) {
   const on = rows.filter((r) => r.status === 'IN_PLAY' || r.status === 'PAUSED' || r.status === 'SUSPENDED');
   const stamp = new Date(now).toISOString();
@@ -235,14 +246,22 @@ async function clocks(db: Db, comp: CompetitionId, rows: Row[], now: number, log
   await db.from('matches').update({ live_clock: null, live_clock_at: null }).eq('competition_id', comp).not('live_clock', 'is', null).not('status', 'in', '(IN_PLAY,PAUSED,SUSPENDED)');
   if (!on.length) return;
   const ours = await espnMatches(db, on);
-  const events = known ?? await espnEvents(comp, on.map((r) => r.kickoff.slice(0, 10)));
+  const days = on.map((r) => r.kickoff.slice(0, 10));
+  const events = known ?? await espnEvents(comp, days).catch(() => [] as Json[]);
   const got = clocksFor(events, ours);
+  // ESPN has no clear minute for some: BBC Sport's instead
+  const missing = ours.filter((m) => !got.get(m.id));
+  let fromBbc = 0;
+  if (missing.length) {
+    const bbc = bbcClocksFor(await bbcEventsFor(comp, days).catch(() => [] as Json[]), missing);
+    for (const [id, clock] of bbc) if (clock) { got.set(id, clock); fromBbc++; }
+  }
   for (const m of on) {
     const clock = got.get(m.id) ?? null;
     // no reading this time: leave the last one; the app ignores it once it's a few minutes old
     if (clock) await db.from('matches').update({ live_clock: clock, live_clock_at: stamp }).eq('id', m.id);
   }
-  log.push(`${comp}: clock on ${[...got.values()].filter(Boolean).length} of ${on.length} live`);
+  log.push(`${comp}: clock on ${[...got.values()].filter(Boolean).length} of ${on.length} live${fromBbc ? ` (${fromBbc} from BBC)` : ''}`);
 }
 
 async function remind(db: Db, comps: Json[], now: number, log: string[]) {

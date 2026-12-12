@@ -125,3 +125,38 @@ export function withEspn<T extends ScoreRow>(row: T, r: Reading | undefined, bef
   if (r) return { ...row, status: r.state === 'ht' ? 'PAUSED' : 'IN_PLAY', home_goals: null, away_goals: null, live_home: r.home, live_away: r.away };
   return row;
 }
+
+// ── a second source for the clock: BBC Sport ──────────────────────────────────────────────────
+/**
+ * When ESPN can't be read (down, slow, or it can't place a match), BBC Sport's scores feed gives
+ * the minute too ("28'", "45'+2'", "HT"). Same rule: no clear reading, no clock.
+ */
+const BBC_TOURNAMENT: Record<string, string> = { PL: 'premier-league', CL: 'champions-league' };
+export const bbcUrl = (comp: string, day: string) =>
+  `https://web-cdn.api.bbci.co.uk/wc-poll-data/container/sport-data-scores-fixtures?selectedEndDate=${day}&selectedStartDate=${day}&todayDate=${day}&urn=${encodeURIComponent(`urn:bbc:sportsdata:football:tournament:${BBC_TOURNAMENT[comp]}`)}&useSdApi=false`;
+
+/** Every match in a BBC scores response. */
+export const bbcEvents = (body: Json | null | undefined): Json[] =>
+  (body?.eventGroups ?? []).flatMap((g: Json) => [...(g.events ?? []), ...(g.secondaryGroups ?? []).flatMap((s: Json) => s.events ?? [])]);
+
+/** BBC's label → our clock: "28'", "45'+2'" (from "45'+2'" or "45+2'"), "HT"; null for anything else. */
+export function bbcClockOf(e: Json | undefined): string | null {
+  if (!e || e.status !== 'MidEvent') return null;
+  const raw = String(e.periodLabel?.value ?? e.statusComment?.value ?? '').trim();
+  if (/^(HT|half[ -]?time)$/i.test(raw)) return 'HT';
+  const m = raw.match(/^(\d{1,3})'?(?:\s*\+\s*(\d{1,2})'?)?$/);
+  if (!m || (!raw.includes("'") && !m[2])) return null;
+  return m[2] ? `${m[1]}'+${m[2]}'` : `${m[1]}'`;
+}
+
+/** Our match id → BBC's clock, for every BBC match we can pin to exactly one of ours. */
+export function bbcClocksFor(events: Json[], ours: ClockMatch[]): Map<number, string | null> {
+  const out = new Map<number, string | null>();
+  for (const e of events ?? []) {
+    const at = Date.parse(e.startDateTime ?? e.date?.iso ?? '');
+    const names = (t: Json | undefined) => [t?.fullName, t?.shortName].filter(Boolean) as string[];
+    const hits = ours.filter((m) => Math.abs(Date.parse(m.kickoff) - at) <= 60_000 && sameClub(m.home, names(e.home)) && sameClub(m.away, names(e.away)));
+    if (hits.length === 1) out.set(hits[0].id, bbcClockOf(e));
+  }
+  return out;
+}

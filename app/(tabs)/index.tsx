@@ -345,6 +345,13 @@ function Summary({ round, preds, now, accent, comp }: { round: Round; preds: Map
           <Animated.View style={[st.fill, { backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
         </View>
       ) : null}
+      {s.liveCalled ? (
+        // what the games on now would add if they ended as they stand: never banked until full time
+        <View style={st.live} accessibilityLabel={`Live: ${s.livePoints} points if ${s.liveCalled === 1 ? 'it ended' : 'they all ended'} now. Not banked until full time.`}>
+          <View style={st.liveDot} />
+          <Text style={st.liveText} numberOfLines={1}><Text style={{ color: c.push }}>{s.livePoints ? `+${s.livePoints}` : '0'}</Text> if {s.liveCalled === 1 ? 'it ended' : `all ${s.liveCalled} ended`} now · <Text style={st.liveFaint}>not banked till FT</Text></Text>
+        </View>
+      ) : null}
       {soon ? (
         <View style={st.soon}>
           <Ionicons name="alarm" size={16} color={fg()} />
@@ -447,6 +454,10 @@ const st = themed(() => StyleSheet.create({
   nudgeTitle: { flex: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: fg() },
   folded: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: shade(0.22) },
   foldedInfo: { flex: 1, textAlign: 'right', fontFamily: font.body, fontSize: 12.5, color: fg(0.6) },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: c.push, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 5 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: c.push },
+  liveText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: fg() },
+  liveFaint: { fontFamily: font.body, color: fg(0.6) },
   soon: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.pushFill, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7 },
   soonText: { flex: 1, fontFamily: font.bodySemi, fontSize: 13, color: fg() },
   nudgeBody: { fontFamily: font.body, fontSize: 13, color: fg(0.75) },
