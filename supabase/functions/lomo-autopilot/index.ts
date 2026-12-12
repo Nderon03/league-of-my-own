@@ -5,6 +5,9 @@
 //  1. Competitions: season dates and the current matchday               (every 6 hours)
 //  2. Teams:        clubs, colours and squads (for season predictions)   (every 12 hours)
 //  3. Matches:      every fixture, kick-off time, live score and 90-minute result (every run)
+//  3a. Quicker:     ESPN's scoreboard runs minutes ahead of football-data, so goals, half-time and
+//                   full time (after 90 minutes) show from ESPN straight away; football-data's
+//                   result takes over once it has one
 //  3c. Clock:       while a game is on, the real minute ("68'", "45'+2'", "HT") from ESPN's public
 //                   scoreboard; no reading means the card just says LIVE (never a guess)
 //  4. Lock:         season predictions lock at the first kick-off on New Year's Day
@@ -24,7 +27,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { reminderMessage, reminderTargets } from '../_shared/football/remind.ts';
 import { doneRounds, matchPoints, resultsMessage, type DoneRound } from '../_shared/football/results.ts';
 import { bestMove, withRound, type GroupTotals } from '../_shared/football/movement.ts';
-import { clocksFor, espnUrl, type ClockMatch } from '../_shared/football/clock.ts';
+import { clocksFor, espnUrl, readingsFor, withEspn, type ClockMatch } from '../_shared/football/clock.ts';
 import { COMPETITIONS, FOOTBALL_DATA, clResults, lockTime, matchRow, playerRows, plResults, rankMap, seasonOver, teamRow, type CompetitionId } from '../_shared/football/feed.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -127,13 +130,16 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
     // 3. matches
     const m = await fd(`/competitions/${id}/matches?season=${c.season}`);
     const matches: Json[] = m.matches ?? [];
-    const rows = uniq(matches.map((x) => matchRow(x, id, c.season)));
+    let rows = uniq(matches.map((x) => matchRow(x, id, c.season)));
     // a club the teams list didn't have yet (a knockout newcomer): add it so the match can be stored
     const { data: known } = await db.from('teams').select('id');
     const have = new Set((known ?? []).map((t) => t.id));
     const missing = new Map<number, Json>();
     for (const x of matches) for (const t of [x.homeTeam, x.awayTeam]) if (t?.id && !have.has(t.id)) missing.set(t.id, t);
     if (missing.size) await must(db.from('teams').upsert([...missing.values()].map(teamRow)));
+    // 3a. ESPN's scoreboard is minutes ahead of football-data: half-time, full time and goals as they happen
+    const espn = await espnNow(db, id, rows, now, log).catch((e) => { log.push(`${id} ESPN: ${(e as Error).message}`); return null; });
+    if (espn) rows = espn.rows;
     for (let i = 0; i < rows.length; i += 500) await must(db.from('matches').upsert(rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date(now).toISOString() }))));
     const done = rows.filter((r) => r.home_goals !== null).length;
     const on = rows.filter((r) => r.live_home !== null).length;
@@ -149,7 +155,7 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
       }
     }
     // 3c. the real match clock while a game's on
-    await clocks(db, id, rows, now, log).catch((e) => log.push(`${id} clock: ${(e as Error).message}`));
+    await clocks(db, id, rows, now, log, espn?.events).catch((e) => log.push(`${id} clock: ${(e as Error).message}`));
     // 5. the end of the season
     if (!c.season_settled_at && seasonOver(matches)) await settleSeason(db, id, matches, now, log);
     // 8. results pushes for rounds that have just finished
@@ -172,23 +178,64 @@ async function run(db: Db, now: number, log: string[], force: boolean) {
   await remind(db, comps ?? [], now, log);
 }
 
+type Row = ReturnType<typeof matchRow>;
+
+/** The club names ESPN might use for our matches' teams. */
+async function espnMatches(db: Db, rows: Row[]): Promise<ClockMatch[]> {
+  const ids = [...new Set(rows.flatMap((r) => [r.home_team_id, r.away_team_id]).filter((x): x is number => x != null))];
+  if (!ids.length) return [];
+  const { data: teams } = await db.from('teams').select('id, name, short_name, tla').in('id', ids);
+  const names = (id: number | null) => { const t = (teams ?? []).find((x) => x.id === id); return t ? [t.name, t.short_name, t.tla].filter(Boolean) : []; };
+  return rows.map((r) => ({ id: r.id, kickoff: r.kickoff, home: names(r.home_team_id), away: names(r.away_team_id) }));
+}
+
+/** ESPN's scoreboard for each of these days (UTC dates). */
+async function espnEvents(comp: CompetitionId, days: string[]): Promise<Json[]> {
+  const events: Json[] = [];
+  for (const day of [...new Set(days)]) {
+    const res = await fetch(espnUrl(comp, day), { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+    if (res.ok) events.push(...((await res.json()).events ?? []));
+  }
+  return events;
+}
+
+/**
+ * Matches that have kicked off and football-data doesn't call finished yet: ESPN's live score,
+ * half-time and full time go on them now (see withEspn). Returns the rows to save and ESPN's
+ * events (the clock reads the same ones).
+ */
+async function espnNow(db: Db, comp: CompetitionId, rows: Row[], now: number, log: string[]): Promise<{ rows: Row[]; events: Json[] } | null> {
+  const watch = rows.filter((r) => ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED'].includes(r.status) && Date.parse(r.kickoff) <= now + 2 * 60_000 && Date.parse(r.kickoff) >= now - 4 * HOUR);
+  if (!watch.length) return null;
+  const [events, ours, { data: before }] = await Promise.all([
+    espnEvents(comp, watch.map((r) => r.kickoff.slice(0, 10))),
+    espnMatches(db, watch),
+    db.from('matches').select('id, status, home_goals, away_goals').in('id', watch.map((r) => r.id)),
+  ]);
+  const read = readingsFor(events, ours);
+  const prev = new Map((before ?? []).map((b) => [b.id as number, b]));
+  const ids = new Set(watch.map((r) => r.id));
+  let ft = 0, ht = 0;
+  const out = rows.map((r) => {
+    if (!ids.has(r.id)) return r;
+    const m = withEspn(r, read.get(r.id), prev.get(r.id) as Pick<Row, 'status' | 'home_goals' | 'away_goals'> | undefined);
+    if (m.status === 'FINISHED' && r.status !== 'FINISHED') ft++;
+    else if (m.status === 'PAUSED' && r.status !== 'PAUSED') ht++;
+    return m;
+  });
+  log.push(`${comp}: ESPN read ${read.size} of ${watch.length} on${ft ? `, ${ft} full time before football-data` : ''}${ht ? `, ${ht} at half-time` : ''}`);
+  return { rows: out, events };
+}
+
 /** Saves each live match's clock; clears it once a match is no longer on. */
-async function clocks(db: Db, comp: CompetitionId, rows: { id: number; status: string; kickoff: string; home_team_id: number | null; away_team_id: number | null }[], now: number, log: string[]) {
+async function clocks(db: Db, comp: CompetitionId, rows: Row[], now: number, log: string[], known?: Json[]) {
   const on = rows.filter((r) => r.status === 'IN_PLAY' || r.status === 'PAUSED' || r.status === 'SUSPENDED');
   const stamp = new Date(now).toISOString();
   // anything that isn't on any more: no clock
   await db.from('matches').update({ live_clock: null, live_clock_at: null }).eq('competition_id', comp).not('live_clock', 'is', null).not('status', 'in', '(IN_PLAY,PAUSED,SUSPENDED)');
   if (!on.length) return;
-  const ids = [...new Set(on.flatMap((r) => [r.home_team_id, r.away_team_id]).filter((x): x is number => x != null))];
-  const { data: teams } = await db.from('teams').select('id, name, short_name, tla').in('id', ids);
-  const names = (id: number | null) => { const t = (teams ?? []).find((x) => x.id === id); return t ? [t.name, t.short_name, t.tla].filter(Boolean) : []; };
-  const ours: ClockMatch[] = on.map((r) => ({ id: r.id, kickoff: r.kickoff, home: names(r.home_team_id), away: names(r.away_team_id) }));
-  const days = [...new Set(on.map((r) => r.kickoff.slice(0, 10)))];
-  const events: Json[] = [];
-  for (const day of days) {
-    const res = await fetch(espnUrl(comp, day), { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
-    if (res.ok) events.push(...((await res.json()).events ?? []));
-  }
+  const ours = await espnMatches(db, on);
+  const events = known ?? await espnEvents(comp, on.map((r) => r.kickoff.slice(0, 10)));
   const got = clocksFor(events, ours);
   for (const m of on) {
     const clock = got.get(m.id) ?? null;

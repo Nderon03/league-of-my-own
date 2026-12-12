@@ -1,4 +1,4 @@
-import { clockOf, clocksFor, sameClub } from '../clock';
+import { clockOf, clocksFor, readingOf, readingsFor, sameClub, withEspn } from '../clock';
 
 const ev = (date: string, home: [string, string, string], away: [string, string, string], status: object) => ({
   date,
@@ -62,5 +62,61 @@ describe('the real match clock', () => {
       [['FC Internazionale Milano', 'Inter', 'INT'], ['Internazionale', 'Inter Milan', 'INT']],
     ];
     for (const [a, b] of pairs) expect([a[0], sameClub(a, b)]).toEqual([a[0], true]);
+  });
+});
+
+describe('the score as soon as it happens (ESPN ahead of football-data)', () => {
+  const scored = (status: object, h: string, a: string) => ({
+    date: '2026-12-12T15:00Z',
+    status,
+    competitions: [{ competitors: [
+      { homeAway: 'home', score: h, team: { displayName: 'Fulham', shortDisplayName: 'Fulham', abbreviation: 'FUL' } },
+      { homeAway: 'away', score: a, team: { displayName: 'Brentford', shortDisplayName: 'Brentford', abbreviation: 'BRE' } },
+    ] }],
+  });
+  const FT = { displayClock: "90'+4'", type: { name: 'STATUS_FULL_TIME', shortDetail: 'FT', completed: true } };
+  const HT = { displayClock: "45'", type: { name: 'STATUS_HALFTIME', shortDetail: 'HT', completed: false } };
+  const ON = { displayClock: "67'", type: { name: 'STATUS_SECOND_HALF', shortDetail: "67'", completed: false } };
+  const fd = (status: string, extra: object = {}) => ({ id: 9, status, home_goals: null, away_goals: null, live_home: null, live_away: null, ...extra });
+
+  it('reads full time, half-time and the live score (as ESPN sent it on 12 Dec 2026)', () => {
+    expect(readingOf(scored(FT, '0', '2'))).toEqual({ state: 'ft', home: 0, away: 2 });
+    expect(readingOf(scored(HT, '1', '0'))).toEqual({ state: 'ht', home: 1, away: 0 });
+    expect(readingOf(scored(ON, '2', '2'))).toEqual({ state: 'live', home: 2, away: 2 });
+  });
+  it('never calls extra time, penalties or a missing score full time', () => {
+    expect(readingOf(scored({ type: { name: 'STATUS_FINAL_AET', shortDetail: 'AET', completed: true } }, '2', '1'))).toBeNull();
+    expect(readingOf(scored({ type: { name: 'STATUS_FINAL_PEN', shortDetail: 'FT-Pens', completed: true } }, '1', '1'))).toBeNull();
+    expect(readingOf(scored({ type: { name: 'STATUS_END_OF_REGULATION', shortDetail: 'End of 90', completed: false } }, '1', '1'))).toBeNull();
+    expect(readingOf(scored({ type: { name: 'STATUS_SCHEDULED', shortDetail: 'Scheduled', completed: false } }, '0', '0'))).toBeNull();
+    expect(readingOf(scored(FT, '', '2'))).toBeNull();
+    expect(readingOf(scored({ type: { name: 'STATUS_FULL_TIME', shortDetail: 'FT' } }, '1', '0'))).toBeNull(); // not marked completed
+  });
+  it('pins the reading to our match', () => {
+    const ours = [{ id: 9, kickoff: '2026-12-12T15:00:00Z', home: ['Fulham FC', 'Fulham', 'FUL'], away: ['Brentford FC', 'Brentford', 'BRE'] }];
+    expect(readingsFor([scored(FT, '0', '2')], ours).get(9)).toEqual({ state: 'ft', home: 0, away: 2 });
+    expect(readingsFor([scored(FT, '0', '2')], [{ ...ours[0], kickoff: '2026-12-12T17:30:00Z' }]).size).toBe(0);
+  });
+  it('full time from ESPN finishes the match straight away, with its score', () => {
+    expect(withEspn(fd('IN_PLAY', { live_home: 0, live_away: 1 }), { state: 'ft', home: 0, away: 2 })).toMatchObject({ status: 'FINISHED', home_goals: 0, away_goals: 2, live_home: null, live_away: null });
+  });
+  it('half-time and the live score from ESPN', () => {
+    expect(withEspn(fd('IN_PLAY', { live_home: 0, live_away: 0 }), { state: 'ht', home: 1, away: 0 })).toMatchObject({ status: 'PAUSED', live_home: 1, live_away: 0, home_goals: null });
+    expect(withEspn(fd('PAUSED', { live_home: 1, live_away: 0 }), { state: 'live', home: 1, away: 1 })).toMatchObject({ status: 'IN_PLAY', live_home: 1, live_away: 1 });
+    expect(withEspn(fd('TIMED'), { state: 'live', home: 0, away: 0 })).toMatchObject({ status: 'IN_PLAY', live_home: 0, live_away: 0 });
+  });
+  it("football-data's own result always wins", () => {
+    const done = fd('FINISHED', { home_goals: 1, away_goals: 2 });
+    expect(withEspn(done, { state: 'ft', home: 0, away: 2 })).toBe(done);
+    expect(withEspn(fd('POSTPONED'), { state: 'live', home: 0, away: 0 }).status).toBe('POSTPONED');
+  });
+  it('stays finished while football-data catches up, even when ESPN cannot be read', () => {
+    const before = { status: 'FINISHED', home_goals: 0, away_goals: 2 };
+    expect(withEspn(fd('IN_PLAY', { live_home: 0, live_away: 1 }), undefined, before)).toMatchObject({ status: 'FINISHED', home_goals: 0, away_goals: 2, live_home: null });
+    expect(withEspn(fd('IN_PLAY', { live_home: 0, live_away: 1 }), { state: 'live', home: 0, away: 1 }, before).status).toBe('FINISHED');
+  });
+  it('nothing from ESPN: football-data as it is', () => {
+    const row = fd('IN_PLAY', { live_home: 1, live_away: 0 });
+    expect(withEspn(row, undefined, { status: 'IN_PLAY', home_goals: null, away_goals: null })).toBe(row);
   });
 });

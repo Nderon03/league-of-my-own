@@ -44,9 +44,9 @@ export function clockOf(status: Json | undefined): string | null {
   return null;
 }
 
-/** Our match id → its clock, for every ESPN event we can pin to exactly one of our matches. */
-export function clocksFor(events: Json[], ours: ClockMatch[]): Map<number, string | null> {
-  const out = new Map<number, string | null>();
+/** Our match id → its ESPN event, for every event we can pin to exactly one of our matches. */
+function pinned(events: Json[], ours: ClockMatch[]): Map<number, Json> {
+  const out = new Map<number, Json>();
   for (const e of events ?? []) {
     const comp = e?.competitions?.[0];
     const side = (h: string) => comp?.competitors?.find((t: Json) => t.homeAway === h)?.team ?? {};
@@ -55,7 +55,73 @@ export function clocksFor(events: Json[], ours: ClockMatch[]): Map<number, strin
     const at = Date.parse(e.date ?? comp?.date ?? '');
     // same kick-off (ESPN rounds to the minute), same two clubs, the right way round
     const hits = ours.filter((m) => Math.abs(Date.parse(m.kickoff) - at) <= 60_000 && sameClub(m.home, names(home)) && sameClub(m.away, names(away)));
-    if (hits.length === 1) out.set(hits[0].id, clockOf(e.status ?? comp?.status));
+    if (hits.length === 1) out.set(hits[0].id, e);
   }
   return out;
+}
+
+/** Our match id → its clock, for every ESPN event we can pin to exactly one of our matches. */
+export function clocksFor(events: Json[], ours: ClockMatch[]): Map<number, string | null> {
+  const out = new Map<number, string | null>();
+  for (const [id, e] of pinned(events, ours)) out.set(id, clockOf(e.status ?? e?.competitions?.[0]?.status));
+  return out;
+}
+
+// ── the score as soon as it happens ─────────────────────────────────────────────────────────
+/**
+ * What ESPN says right now: playing, half-time or full time, with the score. football-data.org's
+ * free feed runs several minutes behind (full time can take 5 to 10 minutes to show), ESPN's
+ * scoreboard is near real time. Full time only counts for a match that ended after 90 minutes
+ * ("FT"): a knockout that went to extra time or penalties waits for football-data, whose 90-minute
+ * score is the one that counts.
+ */
+export interface Reading { state: 'live' | 'ht' | 'ft'; home: number; away: number }
+
+const goals = (v: unknown): number | null => {
+  const n = typeof v === 'object' && v !== null ? Number((v as Json).value ?? (v as Json).displayValue) : Number(v);
+  return v !== '' && v !== null && v !== undefined && Number.isInteger(n) && n >= 0 && n < 50 ? n : null;
+};
+
+export function readingOf(e: Json): Reading | null {
+  const comp = e?.competitions?.[0];
+  const status = e?.status ?? comp?.status;
+  const name = status?.type?.name as string | undefined;
+  const score = (h: string) => goals(comp?.competitors?.find((t: Json) => t.homeAway === h)?.score);
+  const home = score('home'), away = score('away');
+  if (!name || home === null || away === null) return null;
+  if (name === 'STATUS_HALFTIME') return { state: 'ht', home, away };
+  if (['STATUS_FIRST_HALF', 'STATUS_SECOND_HALF', 'STATUS_IN_PROGRESS'].includes(name)) return { state: 'live', home, away };
+  const short = String(status?.type?.shortDetail ?? '').trim().toUpperCase();
+  if (status?.type?.completed === true && (name === 'STATUS_FULL_TIME' || (name === 'STATUS_FINAL' && short === 'FT'))) return { state: 'ft', home, away };
+  return null;
+}
+
+/** Our match id → what ESPN says about it (only the matches it can pin and clearly read). */
+export function readingsFor(events: Json[], ours: ClockMatch[]): Map<number, Reading> {
+  const out = new Map<number, Reading>();
+  for (const [id, e] of pinned(events, ours)) {
+    const r = readingOf(e);
+    if (r) out.set(id, r);
+  }
+  return out;
+}
+
+export interface ScoreRow { id: number; status: string; home_goals: number | null; away_goals: number | null; live_home: number | null; live_away: number | null }
+const NOT_YET = ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED'];
+
+/**
+ * football-data's row with ESPN's quicker news on top. football-data saying FINISHED always wins
+ * (its 90-minute score is the official one). Before that: ESPN's full time makes it FINISHED at
+ * once; ESPN's half-time makes it PAUSED; ESPN's live score is shown. A match we already marked
+ * finished from ESPN stays finished while football-data catches up, even on a run where ESPN
+ * can't be read.
+ */
+export function withEspn<T extends ScoreRow>(row: T, r: Reading | undefined, before?: Pick<ScoreRow, 'status' | 'home_goals' | 'away_goals'> | null): T {
+  if (row.status === 'FINISHED' || !NOT_YET.includes(row.status)) return row;
+  if (r?.state === 'ft') return { ...row, status: 'FINISHED', home_goals: r.home, away_goals: r.away, live_home: null, live_away: null };
+  if (before?.status === 'FINISHED' && before.home_goals !== null && before.away_goals !== null) {
+    return { ...row, status: 'FINISHED', home_goals: before.home_goals, away_goals: before.away_goals, live_home: null, live_away: null };
+  }
+  if (r) return { ...row, status: r.state === 'ht' ? 'PAUSED' : 'IN_PLAY', home_goals: null, away_goals: null, live_home: r.home, live_away: r.away };
+  return row;
 }
